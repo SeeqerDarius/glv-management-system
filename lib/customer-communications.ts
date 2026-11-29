@@ -2,6 +2,8 @@ import "server-only";
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { chooseCustomerCommunicationChannel } from "@/lib/customer-communication-rules";
+import { sendSms, smsProviderConfigured } from "@/lib/sms-provider";
 
 type CommunicationClient = Pick<
   Prisma.TransactionClient,
@@ -14,39 +16,20 @@ type RecipientCustomer = {
   phone?: string | null;
 };
 
-type CommunicationSettings = {
-  emailNotificationsEnabled: boolean;
-  smsNotificationsEnabled: boolean;
-  whatsappRemindersEnabled: boolean;
-};
+function twilioWhatsAppConfigured() {
+  return Boolean(
+    process.env.TWILIO_ACCOUNT_SID &&
+    process.env.TWILIO_AUTH_TOKEN &&
+    process.env.TWILIO_WHATSAPP_FROM,
+  );
+}
 
-function selectCommunicationChannel({
-  customer,
-  setting,
-  type,
-}: {
-  customer: RecipientCustomer;
-  setting: CommunicationSettings | null;
-  type: string;
-}) {
-  const email =
-    setting?.emailNotificationsEnabled && customer.email
-      ? { channel: "EMAIL", recipient: customer.email }
-      : null;
-  const whatsapp =
-    setting?.whatsappRemindersEnabled && customer.phone
-      ? { channel: "WHATSAPP", recipient: customer.phone }
-      : null;
-  const sms =
-    setting?.smsNotificationsEnabled && customer.phone
-      ? { channel: "SMS", recipient: customer.phone }
-      : null;
-
-  if (type === "PAYMENT_RECEIPT") {
-    return whatsapp || sms || email;
-  }
-
-  return email || whatsapp || sms;
+function twilioSmsConfigured() {
+  return Boolean(
+    process.env.TWILIO_ACCOUNT_SID &&
+    process.env.TWILIO_AUTH_TOKEN &&
+    process.env.TWILIO_SMS_FROM,
+  );
 }
 
 export async function queueCustomerCommunication({
@@ -79,7 +62,16 @@ export async function queueCustomerCommunication({
       whatsappRemindersEnabled: true,
     },
   });
-  const preferred = selectCommunicationChannel({ customer, setting, type });
+  const preferred = chooseCustomerCommunicationChannel({
+    type,
+    email: customer.email,
+    phone: customer.phone,
+    emailEnabled: Boolean(setting?.emailNotificationsEnabled),
+    whatsappEnabled: Boolean(setting?.whatsappRemindersEnabled),
+    smsEnabled: Boolean(setting?.smsNotificationsEnabled),
+    whatsappConfigured: twilioWhatsAppConfigured(),
+    smsConfigured: twilioSmsConfigured() || smsProviderConfigured(),
+  });
   const channels = preferred ? [preferred] : [];
 
   for (const item of channels) {
@@ -218,7 +210,11 @@ export async function dispatchDueCustomerMessages(limit = 20) {
       const providerId =
         message.channel === "EMAIL"
           ? await sendEmail(message)
-          : await sendTwilio(message);
+          : message.channel === "WHATSAPP"
+            ? await sendTwilio(message)
+            : twilioSmsConfigured()
+              ? await sendTwilio(message)
+              : await sendSms(message.recipient, message.body);
       await prisma.customerMessage.update({
         where: { id: message.id },
         data: {
@@ -230,8 +226,7 @@ export async function dispatchDueCustomerMessages(limit = 20) {
       });
       sent += 1;
     } catch (error) {
-      const detail =
-        error instanceof Error ? error.message : "Delivery failed.";
+      const detail = error instanceof Error ? error.message : "Delivery failed.";
       const notConfigured = detail.includes("not configured");
       await prisma.customerMessage.update({
         where: { id: message.id },

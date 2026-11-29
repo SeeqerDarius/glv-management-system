@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth";
 import { ensureDefaultLegalTemplates, PLACEHOLDERS } from "@/lib/legal-templates";
 import { prisma } from "@/lib/prisma";
 import { isSuperAdminRole } from "@/lib/roles";
+import { smsProviderConfigured } from "@/lib/sms-provider";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +61,11 @@ export default async function LegalSettingsPage({
       status: account.status,
     })),
   }));
+  const twilioSmsConfigured = Boolean(
+    process.env.TWILIO_ACCOUNT_SID &&
+    process.env.TWILIO_AUTH_TOKEN &&
+    process.env.TWILIO_SMS_FROM,
+  );
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
@@ -78,7 +84,7 @@ export default async function LegalSettingsPage({
       </div>
       <div className="grid gap-3 rounded-lg border bg-white p-4 sm:grid-cols-3">
         <p className="text-sm"><span className="font-semibold">Email provider:</span> {process.env.RESEND_API_KEY && process.env.CUSTOMER_EMAIL_FROM ? "Configured" : "Needs RESEND_API_KEY and CUSTOMER_EMAIL_FROM"}</p>
-        <p className="text-sm"><span className="font-semibold">SMS provider:</span> {process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_SMS_FROM ? "Configured" : "Needs Twilio SMS credentials"}</p>
+        <p className="text-sm"><span className="font-semibold">SMS provider:</span> {twilioSmsConfigured ? "Twilio configured" : smsProviderConfigured() ? "BMS SMS fallback configured" : "Needs Twilio or BMS SMS credentials"}</p>
         <p className="text-sm"><span className="font-semibold">WhatsApp provider:</span> {process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_WHATSAPP_FROM ? "Configured" : "Needs Twilio WhatsApp credentials"}</p>
       </div>
       {templates.map((template) => (

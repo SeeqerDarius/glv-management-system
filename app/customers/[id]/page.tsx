@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { BackButton } from "@/components/back-button";
 import { notFound } from "next/navigation";
 import {
@@ -22,6 +23,7 @@ import { AccountPriceOverrideForm } from "@/components/account-price-override-fo
 import { AccountProductCorrectionForm } from "@/components/account-product-correction-form";
 import { ConfirmDeleteForm } from "@/components/confirm-delete-form";
 import { CustomerCreditRefundForm } from "@/components/customer-credit-refund-form";
+import { CustomerCustomSmsForm } from "@/components/customer-custom-sms-form";
 import { DeliveryStatusIcon } from "@/components/delivery-status-icon";
 import { ProductImagePreview } from "@/components/product-image-preview";
 import { PaymentModal } from "@/components/payment-modal";
@@ -35,6 +37,8 @@ import {
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, isAdminRole } from "@/lib/roles";
+import { normalizeSmsPhone } from "@/lib/sms-rules";
+import { smsProviderConfigured } from "@/lib/sms-provider";
 
 type CustomerProfilePageProps = {
   params: Promise<{
@@ -48,7 +52,7 @@ export default async function CustomerProfilePage({
   searchParams,
 }: CustomerProfilePageProps) {
   const { id } = await params;
-  const { deleted, error, refunded, updated } = await searchParams;
+  const { deleted, error, refunded, updated, sms } = await searchParams;
   const session = await auth();
   const isStaff = session?.user?.role === UserRole.STAFF;
   const isAdmin = isAdminRole(session?.user?.role);
@@ -133,6 +137,13 @@ export default async function CustomerProfilePage({
         },
       })
     : [];
+  const smsSettings = isAdmin
+    ? await prisma.setting.findFirst({ select: { smsNotificationsEnabled: true } })
+    : null;
+  const customSmsReady = Boolean(
+    isAdmin && smsSettings?.smsNotificationsEnabled && smsProviderConfigured() &&
+    normalizeSmsPhone(customer.phone),
+  );
 
   return (
     <div className="space-y-6">
@@ -219,6 +230,46 @@ export default async function CustomerProfilePage({
           </dl>
         </div>
       </section>
+
+      {isAdmin ? (
+        <section className="rounded-lg border bg-white p-5">
+          <h2 className="text-base font-semibold text-gray-950">Send a custom SMS</h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Write a one-off message for {customer.fullName}. It goes as plain SMS to the phone number on this profile; it does not use an automatic template.
+          </p>
+          {sms === "queued" ? (
+            <p role="status" className="mt-3 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-900">
+              The message was queued for SMS delivery. Check Settings &gt; SMS for provider status; provider acceptance does not confirm handset delivery.
+            </p>
+          ) : null}
+          {sms === "duplicate" ? (
+            <p role="status" className="mt-3 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">This submission was already queued, so no duplicate SMS was created.</p>
+          ) : null}
+          {sms === "paused" ? (
+            <p role="alert" className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">SMS notifications are paused. Enable SMS in Settings &gt; SMS before sending a custom message.</p>
+          ) : null}
+          {sms === "provider" ? (
+            <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">The BMS SMS provider is not configured. Set up the provider before sending.</p>
+          ) : null}
+          {sms === "phone" ? (
+            <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">This customer does not have a usable Ghana phone number. Correct it in the profile before sending.</p>
+          ) : null}
+          {sms === "invalid" || sms === "failed" || sms === "not-found" ? (
+            <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">The message could not be queued. Check the customer record and message, then try again.</p>
+          ) : null}
+          {customSmsReady ? (
+            <CustomerCustomSmsForm customerId={customer.id} idempotencyKey={randomUUID()} />
+          ) : (
+            <p className="mt-3 text-sm text-gray-600">
+              {!normalizeSmsPhone(customer.phone)
+                ? "Add a valid Ghana phone number to this profile to enable custom SMS."
+                : !smsSettings?.smsNotificationsEnabled
+                  ? "SMS notifications are paused. Enable them in Settings > SMS to send a custom message."
+                  : "The BMS SMS provider is not configured yet."}
+            </p>
+          )}
+        </section>
+      ) : null}
 
       {deleted === "account" ? (
         <div className="rounded-lg border border-lime-200 bg-lime-50 p-4 text-sm text-lime-900">

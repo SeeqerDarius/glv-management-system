@@ -626,6 +626,25 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   resolves to the staff member on the report, and customer templates resolve only
   to the customer on the qualifying account. A missing or invalid phone number
   means the message is never queued and never sent to anyone else.
+- Admins can send a one-off plain-text SMS from a customer's profile. The server
+  action rechecks admin authorization, customer phone, the SMS master switch and
+  BMS configuration; it queues the exact text as `CUSTOMER_CUSTOM_MESSAGE` through
+  the BMS SMS dispatcher. A per-form idempotency key prevents duplicate submits,
+  and the audit log stores the actor, customer, recipient and message text. Staff
+  cannot use this control. The page reports that the message was queued, not that
+  it reached the handset; use Settings > SMS and BMS campaign history to inspect
+  provider acceptance/delivery. Sending only happens after an administrator submits
+  the form. This feature does not change the existing receipt, WhatsApp or automatic
+  customer SMS triggers.
+- Receipt/document channel selection now checks that the selected provider is
+  configured. For new queued messages, configured WhatsApp remains preferred for
+  payment receipts; when WhatsApp is unavailable, a usable SMS route is selected
+  if SMS is enabled (Twilio SMS when configured, otherwise BMS). Other customer
+  messages preserve email-first preference, then configured WhatsApp, then SMS.
+  Existing rows already queued on WhatsApp remain on that channel and are not
+  silently converted or sent by this change; review their provider error before
+  manually requeueing to avoid duplicate receipts. A provider `ACCEPTED` status on
+  an SMS row confirms submission acceptance, not handset delivery.
 - Default message text is branded `Rock Frost Group`, and staff/customer name
   placeholders render only the first whitespace-delimited name. The BMS handset
   sender is `Rock Frost`, which fits the provider's 11-character limit and must be

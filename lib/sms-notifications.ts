@@ -11,6 +11,7 @@ import { renderSmsTemplate, smsFirstName } from "./sms-templates";
 
 type Client = Prisma.TransactionClient;
 const money = (value: number, currency = "GHS") => `${currency} ${value.toFixed(2)}`;
+export const CUSTOMER_CUSTOM_MESSAGE_TYPE = "CUSTOMER_CUSTOM_MESSAGE";
 
 const NO_RECIPIENT_REASON = "No usable phone number on the record. Nothing was sent.";
 
@@ -60,6 +61,51 @@ export async function queueAccountSms(tx: Client, accountId: string, type: "WELC
       });
     }
   }
+}
+
+/** Queue an administrator-written, plain-text SMS for one customer. */
+export async function queueCustomCustomerSms(
+  tx: Client,
+  input: { customerId: string; body: string; idempotencyKey: string; userId: string },
+) {
+  const [customer, settings] = await Promise.all([
+    tx.customer.findUnique({ where: { id: input.customerId }, select: { id: true, phone: true } }),
+    tx.setting.findFirst({ select: { smsNotificationsEnabled: true } }),
+  ]);
+  if (!customer) return { queued: false as const, reason: "customer-not-found" as const };
+  if (!settings?.smsNotificationsEnabled) return { queued: false as const, reason: "sms-paused" as const };
+  const recipient = normalizeSmsPhone(customer.phone);
+  if (!recipient) return { queued: false as const, reason: "invalid-phone" as const };
+
+  const dedupeKey = `${CUSTOMER_CUSTOM_MESSAGE_TYPE}:${customer.id}:${input.idempotencyKey}`;
+  const created = await tx.smsNotification.createMany({
+    data: [{
+      type: CUSTOMER_CUSTOM_MESSAGE_TYPE,
+      sourceId: customer.id,
+      dedupeKey,
+      recipient,
+      body: input.body,
+      status: "PENDING",
+      scheduledAt: new Date(),
+      lastError: null,
+    }],
+    skipDuplicates: true,
+  });
+  const message = await tx.smsNotification.findUnique({ where: { dedupeKey }, select: { id: true } });
+  if (created.count) {
+    await tx.auditLog.create({ data: {
+      userId: input.userId,
+      action: "QUEUE_CUSTOMER_CUSTOM_SMS",
+      entity: "Customer",
+      entityId: customer.id,
+      newValue: JSON.stringify({ notificationId: message?.id, recipient, body: input.body }),
+    } });
+  }
+  return {
+    queued: created.count === 1,
+    duplicate: created.count === 0,
+    notificationId: message?.id ?? null,
+  } as const;
 }
 
 export async function queueSalarySms(tx: Client, paymentId: string) {
@@ -355,6 +401,13 @@ async function currentRecipient(message: { type: string; sourceId: string; dedup
     const { start: depositWeekStart } = weekRange(triggerDeposit.depositDate);
     return depositWeekStart.getTime() === weekStart.getTime() ? { phone: staff.phone } : null;
   }
+  if (message.type === CUSTOMER_CUSTOM_MESSAGE_TYPE) {
+    const customer = await prisma.customer.findUnique({
+      where: { id: message.sourceId },
+      select: { phone: true },
+    });
+    return customer ? { phone: customer.phone } : null;
+  }
   const account = await prisma.customerAccount.findUnique({ where: { id: message.sourceId }, include: accountInclude });
   if (!account || ["CLOSED", "CANCELLED", "ARCHIVED", "SUSPENDED"].includes(account.status)) return null;
   if (message.type === "PROGRESS_70" && !reachedSmsMilestone(account.totalPaid, account.targetAmount)) return null;
@@ -365,7 +418,7 @@ async function currentRecipient(message: { type: string; sourceId: string; dedup
   return { phone: account.customer.phone };
 }
 
-export async function dispatchDueSms(limit = 20, type?: string) {
+export async function dispatchDueSms(limit = 20, type?: string, notificationId?: string) {
   const settings = await prisma.setting.findFirst();
   if (!settings?.smsNotificationsEnabled || !smsProviderConfigured()) return { accepted: 0, paused: true };
   await prisma.smsNotification.updateMany({
@@ -373,7 +426,13 @@ export async function dispatchDueSms(limit = 20, type?: string) {
     data: { status: "UNKNOWN", lastError: "Worker interrupted. Check provider logs before retrying." },
   });
   const due = await prisma.smsNotification.findMany({
-    where: { status: "PENDING", scheduledAt: { lte: new Date() }, attempts: { lt: 5 }, ...(type ? { type } : {}) },
+    where: {
+      status: "PENDING",
+      scheduledAt: { lte: new Date() },
+      attempts: { lt: 5 },
+      ...(type ? { type } : {}),
+      ...(notificationId ? { id: notificationId } : {}),
+    },
     orderBy: { scheduledAt: "asc" }, take: limit,
   });
   let accepted = 0;
