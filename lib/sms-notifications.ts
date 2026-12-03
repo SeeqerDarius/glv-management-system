@@ -8,10 +8,13 @@ import {
 } from "./sms-rules";
 import { sendSms, SmsSendError, smsProviderConfigured } from "./sms-provider";
 import { renderSmsTemplate, smsFirstName } from "./sms-templates";
+import { randomUUID } from "node:crypto";
+import { appendSmsSupportFooter } from "./sms-message";
 
 type Client = Prisma.TransactionClient;
 const money = (value: number, currency = "GHS") => `${currency} ${value.toFixed(2)}`;
 export const CUSTOMER_CUSTOM_MESSAGE_TYPE = "CUSTOMER_CUSTOM_MESSAGE";
+export const CUSTOMER_STAFF_REASSIGNED_TYPE = "CUSTOMER_STAFF_REASSIGNED";
 
 const NO_RECIPIENT_REASON = "No usable phone number on the record. Nothing was sent.";
 
@@ -24,7 +27,7 @@ async function queue(tx: Client, data: {
   // nothing is queued and the provider is never called on their behalf.
   if (!recipient) return { count: 0 };
   return tx.smsNotification.createMany({
-    data: [{ ...data, recipient, status: "PENDING", lastError: null }],
+    data: [{ ...data, body: appendSmsSupportFooter(data.body), recipient, status: "PENDING", lastError: null }],
     skipDuplicates: true,
   });
 }
@@ -57,7 +60,7 @@ export async function queueAccountSms(tx: Client, accountId: string, type: "WELC
     if (recipient) {
       await tx.smsNotification.updateMany({
         where: { dedupeKey: `${type}:${account.id}`, status: "CANCELLED" },
-        data: { status: "PENDING", recipient, body, attempts: 0, scheduledAt: new Date(), lastError: null },
+        data: { status: "PENDING", recipient, body: appendSmsSupportFooter(body), attempts: 0, scheduledAt: new Date(), lastError: null },
       });
     }
   }
@@ -84,7 +87,7 @@ export async function queueCustomCustomerSms(
       sourceId: customer.id,
       dedupeKey,
       recipient,
-      body: input.body,
+      body: appendSmsSupportFooter(input.body),
       status: "PENDING",
       scheduledAt: new Date(),
       lastError: null,
@@ -106,6 +109,58 @@ export async function queueCustomCustomerSms(
     duplicate: created.count === 0,
     notificationId: message?.id ?? null,
   } as const;
+}
+
+/** Queue a customer notice after an administrator reassigns their account owner. */
+export async function queueCustomerStaffReassignmentSms(
+  tx: Client,
+  input: { customerId: string; staffId: string; userId: string },
+) {
+  const [customer, staff, settings] = await Promise.all([
+    tx.customer.findUnique({
+      where: { id: input.customerId },
+      select: { id: true, fullName: true, phone: true, staffId: true },
+    }),
+    tx.staff.findUnique({
+      where: { id: input.staffId },
+      select: { id: true, fullName: true, code: true, phone: true, active: true },
+    }),
+    tx.setting.findFirst({ select: { smsNotificationsEnabled: true } }),
+  ]);
+  if (!customer || customer.staffId !== input.staffId || !staff?.active) return null;
+  if (!settings?.smsNotificationsEnabled) return null;
+  const recipient = normalizeSmsPhone(customer.phone);
+  const staffPhone = normalizeSmsPhone(staff.phone);
+  if (!recipient || !staffPhone) return null;
+  const displayStaffPhone = `0${staffPhone.slice(4)}`;
+  const body = appendSmsSupportFooter(`Hello ${smsFirstName(customer.fullName)}, your GLV account is now assigned to ${staff.fullName} (${staff.code}). You can reach ${smsFirstName(staff.fullName)} on ${displayStaffPhone} for account matters.`);
+  const dedupeKey = `${CUSTOMER_STAFF_REASSIGNED_TYPE}:${customer.id}:${staff.id}:${randomUUID()}`;
+  const created = await tx.smsNotification.createMany({
+    data: [{
+      type: CUSTOMER_STAFF_REASSIGNED_TYPE,
+      sourceId: customer.id,
+      dedupeKey,
+      recipient,
+      body,
+      status: "PENDING",
+      scheduledAt: new Date(),
+      lastError: null,
+    }],
+    skipDuplicates: true,
+  });
+  const message = created.count
+    ? await tx.smsNotification.findUnique({ where: { dedupeKey }, select: { id: true } })
+    : null;
+  if (message) {
+    await tx.auditLog.create({ data: {
+      userId: input.userId,
+      action: "QUEUE_CUSTOMER_STAFF_REASSIGNMENT_SMS",
+      entity: "Customer",
+      entityId: customer.id,
+      newValue: JSON.stringify({ notificationId: message.id, staffId: staff.id, recipient, staffPhone: displayStaffPhone }),
+    } });
+  }
+  return message?.id ?? null;
 }
 
 export async function queueSalarySms(tx: Client, paymentId: string) {
@@ -230,7 +285,7 @@ export async function queueWeeklyCustomerSummarySms(tx: Client, staffId: string,
     // A later deposit in the same week refreshes the amount and the wording.
     await tx.smsNotification.updateMany({
       where: { dedupeKey, status: "PENDING" },
-      data: { recipient, body, lastError: null },
+      data: { recipient, body: appendSmsSupportFooter(body), lastError: null },
     });
   }
   return { queued };
@@ -361,7 +416,7 @@ export async function queueWeeklyStaffPerformanceSms(
     sourceId: triggerDeposit.id,
     dedupeKey,
     recipient,
-    body: content.body,
+    body: appendSmsSupportFooter(content.body),
     scheduledAt: weeklyPerformanceSendTime(reportWeekStart),
   });
   await tx.smsNotification.updateMany({
@@ -369,7 +424,7 @@ export async function queueWeeklyStaffPerformanceSms(
     data: {
       sourceId: triggerDeposit.id,
       recipient,
-      body: content.body,
+      body: appendSmsSupportFooter(content.body),
       scheduledAt: weeklyPerformanceSendTime(reportWeekStart),
       lastError: null,
     },
@@ -408,6 +463,14 @@ async function currentRecipient(message: { type: string; sourceId: string; dedup
     });
     return customer ? { phone: customer.phone } : null;
   }
+  if (message.type === CUSTOMER_STAFF_REASSIGNED_TYPE) {
+    const customer = await prisma.customer.findUnique({
+      where: { id: message.sourceId },
+      select: { phone: true, staffId: true },
+    });
+    const assignedStaffId = message.dedupeKey.split(":")[2];
+    return customer?.staffId === assignedStaffId ? { phone: customer.phone } : null;
+  }
   const account = await prisma.customerAccount.findUnique({ where: { id: message.sourceId }, include: accountInclude });
   if (!account || ["CLOSED", "CANCELLED", "ARCHIVED", "SUSPENDED"].includes(account.status)) return null;
   if (message.type === "PROGRESS_70" && !reachedSmsMilestone(account.totalPaid, account.targetAmount)) return null;
@@ -418,7 +481,7 @@ async function currentRecipient(message: { type: string; sourceId: string; dedup
   return { phone: account.customer.phone };
 }
 
-export async function dispatchDueSms(limit = 20, type?: string, notificationId?: string) {
+export async function dispatchDueSms(limit = 20, type?: string, notificationId?: string, notificationIds?: string[]) {
   const settings = await prisma.setting.findFirst();
   if (!settings?.smsNotificationsEnabled || !smsProviderConfigured()) return { accepted: 0, paused: true };
   await prisma.smsNotification.updateMany({
@@ -432,6 +495,7 @@ export async function dispatchDueSms(limit = 20, type?: string, notificationId?:
       attempts: { lt: 5 },
       ...(type ? { type } : {}),
       ...(notificationId ? { id: notificationId } : {}),
+      ...(notificationIds ? { id: { in: notificationIds } } : {}),
     },
     orderBy: { scheduledAt: "asc" }, take: limit,
   });
@@ -476,9 +540,10 @@ export async function dispatchDueSms(limit = 20, type?: string, notificationId?:
         body = body.replace(/Balance: [^.]+\.\d{2}/, `Balance: ${money(account.balance, settings.defaultCurrency)}`)
           .replace(/Paid: [^.]+\.\d{2}/, `Paid: ${money(account.totalPaid, settings.defaultCurrency)}`);
       }
-      const providerId = await sendSms(phone, body);
+      const finalBody = appendSmsSupportFooter(body);
+      const providerId = await sendSms(phone, finalBody);
       await prisma.smsNotification.update({ where: { id: message.id },
-        data: { status: "ACCEPTED", recipient: phone, body, providerId, sentAt: new Date(), lastError: null } });
+        data: { status: "ACCEPTED", recipient: phone, body: finalBody, providerId, sentAt: new Date(), lastError: null } });
       accepted++;
     } catch (error) {
       const outcome = error instanceof SmsSendError ? error.outcome : "UNKNOWN";

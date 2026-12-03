@@ -6,8 +6,13 @@ import {
 } from "../lib/sms-rules";
 import { sendSms, SmsSendError } from "../lib/sms-provider";
 import { renderSmsTemplate, smsFirstName, smsTemplateValue, validateSmsTemplate } from "../lib/sms-templates";
+import { appendSmsSupportFooter, SMS_SUPPORT_FOOTER } from "../lib/sms-message";
 
 afterEach(() => mock.restoreAll());
+test("every outbound SMS gets exactly one GLV support footer", () => {
+  assert.equal(appendSmsSupportFooter("Hello customer"), `Hello customer\n${SMS_SUPPORT_FOOTER}`);
+  assert.equal(appendSmsSupportFooter(`Hello customer\n${SMS_SUPPORT_FOOTER}`), `Hello customer\n${SMS_SUPPORT_FOOTER}`);
+});
 test("editable SMS templates render allowed placeholders and reject unsafe template syntax", () => {
   assert.equal(renderSmsTemplate("salary", "Paid {{amount}} to {{staffName}}", { amount: "GHS 500.00", staffName: "Ama" }), "Paid GHS 500.00 to Ama");
   assert.throws(() => validateSmsTemplate("salary", "Hello {{customerName}}"), /not available/);
@@ -131,7 +136,7 @@ test("BMS payload and campaign acceptance follow the documented contract", async
   mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
     assert.equal(new URL(url).hostname, "api.mnotify.com");
     assert.equal(new URL(url).searchParams.get("key"), "test-only-key");
-    assert.deepEqual(JSON.parse(String(options.body)), { recipient: ["0241234567"], sender: "GODS LOVE V", message: "Test", is_schedule: false, schedule_date: "" });
+    assert.deepEqual(JSON.parse(String(options.body)), { recipient: ["0241234567"], sender: "GODS LOVE V", message: `Test\n${SMS_SUPPORT_FOOTER}`, is_schedule: false, schedule_date: "" });
     return Response.json({ status: "success", summary: { _id: "campaign", total_sent: 1, total_rejected: 0 } });
   });
   assert.equal(await sendSms("+233241234567", "Test"), "campaign");
@@ -215,8 +220,8 @@ test("weekly deposit summary praises the target, warns the shortfall and skips m
   // Yaw has no usable number, so he is never queued.
   assert.equal(result.queued, 2);
   assert.deepEqual(bodies.sort(), [
-    "Hello Esi, you paid GHS 8.00 of GHS 35.00 and are GHS 27.00 short.",
-    "Well done Kwame, you paid GHS 25.00 of GHS 21.00.",
+    `Hello Esi, you paid GHS 8.00 of GHS 35.00 and are GHS 27.00 short.\n${SMS_SUPPORT_FOOTER}`,
+    `Well done Kwame, you paid GHS 25.00 of GHS 21.00.\n${SMS_SUPPORT_FOOTER}`,
   ]);
 });
 test("dispatch suppresses completed reminders and concurrent duplicate workers", async () => {

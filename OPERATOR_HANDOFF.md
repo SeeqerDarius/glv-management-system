@@ -645,6 +645,15 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   silently converted or sent by this change; review their provider error before
   manually requeueing to avoid duplicate receipts. A provider `ACCEPTED` status on
   an SMS row confirms submission acceptance, not handset delivery.
+- When an administrator changes a customer's assigned staff member, GLV queues a
+  customer SMS naming the new staff member and giving their phone number. Bulk
+  reassignment queues one notice for each customer whose assigned staff actually
+  changed. SMS must be enabled, and both customer and new staff need valid Ghana
+  phone numbers; otherwise the assignment is saved without a notice. If the
+  customer is reassigned again before delivery, the old notice is cancelled.
+- Every outbound SMS, including staff messages and administrator-written custom
+  SMS, ends with `For support, contact 0549565816.` The footer is added once across
+  the BMS and Twilio SMS routes. Email and WhatsApp messages are unchanged.
 - Default message text is branded `Rock Frost Group`, and staff/customer name
   placeholders render only the first whitespace-delimited name. The BMS handset
   sender is `Rock Frost`, which fits the provider's 11-character limit and must be

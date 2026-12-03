@@ -4,7 +4,11 @@ import { Prisma, UserPermission, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { dispatchDueSms } from "@/lib/sms-notifications";
+import {
+  CUSTOMER_STAFF_REASSIGNED_TYPE,
+  dispatchDueSms,
+  queueCustomerStaffReassignmentSms,
+} from "@/lib/sms-notifications";
 import bcrypt from "bcryptjs";
 import { auth } from "@/lib/auth";
 import {
@@ -515,6 +519,18 @@ export async function updateCustomer(formData: FormData): Promise<void> {
         adminUserId: user.id,
       },
     });
+
+    const notificationId = await prisma.$transaction((tx) =>
+      queueCustomerStaffReassignmentSms(tx, {
+        customerId: customer.id,
+        staffId,
+        userId: user.id,
+      }),
+    );
+    if (notificationId) {
+      after(() => dispatchDueSms(1, CUSTOMER_STAFF_REASSIGNED_TYPE, notificationId)
+        .catch(() => console.error("Customer reassignment SMS dispatch failed; inspect the SMS queue.")));
+    }
   }
 
   revalidatePath("/customers");
@@ -567,7 +583,8 @@ export async function bulkReassignCustomers(formData: FormData): Promise<void> {
     redirect(`${returnTo}?error=no-selection`);
   }
 
-  await prisma.$transaction(async (tx) => {
+  const reassignedCustomers = customers.filter((customer) => customer.staffId !== newStaff.id);
+  const notificationIds = await prisma.$transaction(async (tx) => {
     await tx.customer.updateMany({
       where: {
         id: {
@@ -598,7 +615,22 @@ export async function bulkReassignCustomers(formData: FormData): Promise<void> {
         }),
       },
     });
+    const queuedIds: string[] = [];
+    for (const customer of reassignedCustomers) {
+      const notificationId = await queueCustomerStaffReassignmentSms(tx, {
+        customerId: customer.id,
+        staffId: newStaff.id,
+        userId: user.id,
+      });
+      if (notificationId) queuedIds.push(notificationId);
+    }
+    return queuedIds;
   });
+
+  if (notificationIds.length) {
+    after(() => dispatchDueSms(notificationIds.length, CUSTOMER_STAFF_REASSIGNED_TYPE, undefined, notificationIds)
+      .catch(() => console.error("Bulk customer reassignment SMS dispatch failed; inspect the SMS queue.")));
+  }
 
   revalidatePath("/customers");
   revalidatePath("/accounts");

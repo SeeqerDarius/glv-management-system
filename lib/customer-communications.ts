@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chooseCustomerCommunicationChannel } from "@/lib/customer-communication-rules";
 import { sendSms, smsProviderConfigured } from "@/lib/sms-provider";
+import { appendSmsSupportFooter } from "@/lib/sms-message";
 
 type CommunicationClient = Pick<
   Prisma.TransactionClient,
@@ -163,7 +164,7 @@ async function sendTwilio(message: {
   const form = new URLSearchParams({
     From: message.channel === "WHATSAPP" ? `whatsapp:${from.replace("whatsapp:", "")}` : from,
     To: message.channel === "WHATSAPP" ? `whatsapp:${to}` : to,
-    Body: message.body,
+    Body: message.channel === "SMS" ? appendSmsSupportFooter(message.body) : message.body,
   });
   const response = await fetch(
     `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
@@ -207,18 +208,22 @@ export async function dispatchDueCustomerMessages(limit = 20) {
     });
     if (!claimed.count) continue;
     try {
+      const outgoingBody = message.channel === "SMS"
+        ? appendSmsSupportFooter(message.body)
+        : message.body;
       const providerId =
         message.channel === "EMAIL"
           ? await sendEmail(message)
           : message.channel === "WHATSAPP"
-            ? await sendTwilio(message)
+            ? await sendTwilio({ ...message, body: outgoingBody })
             : twilioSmsConfigured()
-              ? await sendTwilio(message)
-              : await sendSms(message.recipient, message.body);
+              ? await sendTwilio({ ...message, body: outgoingBody })
+              : await sendSms(message.recipient, outgoingBody);
       await prisma.customerMessage.update({
         where: { id: message.id },
         data: {
           status: "SENT",
+          body: outgoingBody,
           sentAt: new Date(),
           providerId,
           lastError: null,

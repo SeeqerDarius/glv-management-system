@@ -1,4 +1,5 @@
 import { normalizeSmsPhone } from "./sms-rules";
+import { appendSmsSupportFooter } from "./sms-message";
 
 export class SmsSendError extends Error {
   constructor(message: string, public readonly outcome: "FAILED" | "PENDING" | "UNKNOWN") {
@@ -23,7 +24,7 @@ export async function sendSms(recipient: string, body: string) {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ recipient: [`0${to.slice(4)}`], sender, message: body, is_schedule: false, schedule_date: "" }),
+      body: JSON.stringify({ recipient: [`0${to.slice(4)}`], sender, message: appendSmsSupportFooter(body), is_schedule: false, schedule_date: "" }),
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
