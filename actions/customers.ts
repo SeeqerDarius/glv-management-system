@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import {
   CUSTOMER_STAFF_REASSIGNED_TYPE,
+  queueStaffCustomerAssignedSms,
   dispatchDueSms,
   queueCustomerStaffReassignmentSms,
 } from "@/lib/sms-notifications";
@@ -289,6 +290,7 @@ export async function createCustomer(
 
   let customer: Awaited<ReturnType<typeof prisma.customer.create>>;
   let accountId: string | null = null;
+  let assignmentSmsIds: string[] = [];
   const receiptPrefix = wantsFirstPayment
     ? (await getSettings()).receiptPrefix
     : "";
@@ -315,6 +317,7 @@ export async function createCustomer(
           return {
             customer: existingCustomer,
             accountId: null,
+            assignmentSmsIds: [],
           };
         }
 
@@ -343,6 +346,12 @@ export async function createCustomer(
             entityId: createdCustomer.id,
             newValue: JSON.stringify(createdCustomer),
           },
+        });
+
+        const assignmentSmsId = await queueStaffCustomerAssignedSms(tx, {
+          customerId: createdCustomer.id,
+          staffId,
+          userId: user.id,
         });
 
         const account =
@@ -381,6 +390,7 @@ export async function createCustomer(
         return {
           customer: createdCustomer,
           accountId: account?.id ?? null,
+          assignmentSmsIds: assignmentSmsId ? [assignmentSmsId] : [],
         };
       },
       {
@@ -391,6 +401,7 @@ export async function createCustomer(
 
     customer = result.customer;
     accountId = result.accountId;
+    assignmentSmsIds = result.assignmentSmsIds;
   } catch (error) {
     console.error("CREATE_CUSTOMER_ERROR", error);
     return {
@@ -416,6 +427,11 @@ export async function createCustomer(
     revalidatePath("/products");
     revalidatePath(`/products/${productId}`);
     redirect(`/accounts/${accountId}`);
+  }
+
+  if (assignmentSmsIds.length) {
+    after(() => dispatchDueSms(assignmentSmsIds.length, undefined, undefined, assignmentSmsIds)
+      .catch(() => console.error("New customer staff alert dispatch failed; inspect the SMS queue.")));
   }
 
   redirect(`/customers/${customer.id}`);
@@ -523,15 +539,24 @@ export async function updateCustomer(formData: FormData): Promise<void> {
       },
     });
 
-    const notificationId = await prisma.$transaction((tx) =>
-      queueCustomerStaffReassignmentSms(tx, {
+    const notificationIds = await prisma.$transaction(async (tx) => {
+      const ids: string[] = [];
+      const customerNotice = await queueCustomerStaffReassignmentSms(tx, {
         customerId: customer.id,
         staffId,
         userId: user.id,
-      }),
-    );
-    if (notificationId) {
-      after(() => dispatchDueSms(1, CUSTOMER_STAFF_REASSIGNED_TYPE, notificationId)
+      });
+      if (customerNotice) ids.push(customerNotice);
+      const staffNotice = await queueStaffCustomerAssignedSms(tx, {
+        customerId: customer.id,
+        staffId,
+        userId: user.id,
+      });
+      if (staffNotice) ids.push(staffNotice);
+      return ids;
+    });
+    if (notificationIds.length) {
+      after(() => dispatchDueSms(notificationIds.length, undefined, undefined, notificationIds)
         .catch(() => console.error("Customer reassignment SMS dispatch failed; inspect the SMS queue.")));
     }
   }
@@ -620,12 +645,18 @@ export async function bulkReassignCustomers(formData: FormData): Promise<void> {
     });
     const queuedIds: string[] = [];
     for (const customer of reassignedCustomers) {
-      const notificationId = await queueCustomerStaffReassignmentSms(tx, {
+      const customerNotice = await queueCustomerStaffReassignmentSms(tx, {
         customerId: customer.id,
         staffId: newStaff.id,
         userId: user.id,
       });
-      if (notificationId) queuedIds.push(notificationId);
+      if (customerNotice) queuedIds.push(customerNotice);
+      const staffNotice = await queueStaffCustomerAssignedSms(tx, {
+        customerId: customer.id,
+        staffId: newStaff.id,
+        userId: user.id,
+      });
+      if (staffNotice) queuedIds.push(staffNotice);
     }
     return queuedIds;
   });

@@ -50,6 +50,7 @@ const templateFields: Record<SmsTemplateKey, string> = {
   weeklySummaryShort: "smsWeeklySummaryShortTemplate",
   weeklyStaffPerformance: "smsWeeklyStaffPerformanceTemplate",
   staffReassignment: "smsCustomerStaffReassignmentTemplate",
+  staffCustomerAssigned: "smsStaffCustomerAssignedTemplate",
 };
 
 export async function updateSmsTemplates(form: FormData) {

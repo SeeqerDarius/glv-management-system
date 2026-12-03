@@ -40,7 +40,8 @@ const pageTitles: Array<[string, string]> = [
   ["/activity", "Activity"],
   ["/customers", "Customers"], ["/accounts", "Accounts"],
   ["/payments", "Payments"], ["/products", "Products"], ["/inventory", "Inventory"],
-  ["/staff", "Staff"], ["/business", "Business Management"], ["/reports", "Reports"], ["/settings", "Settings"],
+  ["/staff", "Staff"], ["/business", "Business Management"], ["/reports", "Reports"],
+  ["/settings/sms/history", "SMS History"], ["/settings", "Settings"],
 ];
 
 function Footer() {

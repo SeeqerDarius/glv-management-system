@@ -402,6 +402,7 @@ The following migrations are applied to production:
 || `20261116100000_catch_up_weekly_staff_sms` | Applied 2026-11-16 | Adds an index on `StaffDeposit.createdAt`. The later event-driven behavior no longer scans that index: the completed-week performance SMS is queued only for the staff member whose deposit was just recorded. |
 || `20261203100000_sms_customer_staff_reassignment_template` | Applied 2026-12-03 | Adds the saved customer staff reassignment SMS template to `Setting`; the Prisma migration ledger row and SHA-256 checksum were verified after applying the additive SQL through Supabase. |
 || `20261203120000_add_customer_alternative_phone` | Applied 2026-12-03 | Adds nullable `Customer.alternativePhone`; production column and Prisma ledger checksum verified. Existing primary phone values and SMS recipients are unchanged. Checksum: `5c935b199ae69c1339a9ec04994e80151689e2f41e86f01470ee6be7297e78c9`. |
+|| `20261203130000_sms_staff_customer_assignment_template` | Applied 2026-12-03 | Adds the editable template for SMS alerts to newly assigned staff members. SHA-256: `f7f6415fad859268d9b1033fc8eb86f6d623bc77a9f0c882fddd293f82eca952`. |
 
 All previous migrations are applied to the production Supabase project (`pgwpiujoghimdtjkzaed`), most recently:
 
@@ -604,32 +605,33 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   of five. Qualifying mutations and authenticated notification polling also drain
   pending messages. Monitor backlog; larger deployments need a more frequent scheduler.
 - Super administrators open `/settings/sms` from Settings to configure the master
-  SMS enable switch, verify the BMS API/sender status, review all eight automatic
+  SMS enable switch, verify the BMS API/sender status, review all nine automatic
   notification rules, inspect the latest 100 messages, and retry FAILED entries
   after fixing their cause. ACCEPTED means
   provider acceptance, not handset delivery; check BMS campaign history with its ID.
   HTTP 429 retries hourly, up to five
   attempts. UNKNOWN results (timeouts/interrupted workers) require BMS reconciliation
   before any manual resend. Turning the SMS setting off pauses sends and new events.
-  Records with no usable phone number produce no log entry at all, so an operator
-  chasing a missing message should check the phone number on the customer or staff
-  record first rather than looking for a FAILED row.
+  Messages with unusable recipient numbers are skipped before queueing. For staff
+  assignment alerts, the staff phone is required; a missing customer phone is shown
+  as "not recorded". Check each intended recipient's phone before investigating a
+  missing alert.
 - Queue events use unique dedupe keys and transactional insertion; conditional claims
   protect concurrent dispatch. Backups include the SMS log; restored PENDING or
   PROCESSING entries become UNKNOWN to prevent re-sending messages accepted since backup.
 - Verification: `npx tsx --test scripts/*.test.ts`, `npx tsc --noEmit`, `npm run lint`,
   `npm run build`. Run `npm run db:deploy` separately before releasing schema changes.
   Production migration, authenticated UI and real SMS delivery remain separate gates.
-- Super administrators can edit eight templates on Settings > SMS: Salary payment,
+- Super administrators can edit nine templates on Settings > SMS: Salary payment,
   Customer welcome, 70% progress, Missed payment, Weekly summary - target met, and
-  Weekly summary - below target, Weekly staff performance, and Customer staff reassignment. The below-target message is stored in
+  Weekly summary - below target, Weekly staff performance, Customer staff reassignment, and New customer assigned to staff. The below-target message is stored in
   `Setting.smsWeeklySummaryShortTemplate` (migration
   `20260917090000_sms_weekly_summary_short_template`) and is the only template that
   offers `{{shortfallAmount}}`; the two customer weekly templates offer `{{expectedAmount}}`. Each editor lists only the
   placeholders valid for that message and shows a sample preview. Templates cannot
   be empty, exceed 612 characters, or contain an unavailable/incomplete placeholder.
   Saving affects newly queued notifications only; an existing queue row keeps its
-  reviewed message snapshot. Reset all restores GLV's eight defaults. The Customer staff reassignment template accepts `{{customerName}}`, `{{staffName}}`, `{{staffCode}}`, and `{{staffPhone}}`; it is used for single and bulk staff changes. Salary messages
+  reviewed message snapshot. Reset all restores GLV's nine defaults. The Customer staff reassignment template accepts `{{customerName}}`, `{{staffName}}`, `{{staffCode}}`, and `{{staffPhone}}`; it is used for single and bulk staff changes. New customer assigned to staff accepts `{{customerName}}`, `{{customerId}}`, and `{{customerPhone}}`, and sends the newly assigned staff member an alert for actual single and bulk assignment changes. Salary messages
   resolve only to the staff member on that salary payment, weekly staff performance
   resolves to the staff member on the report, and customer templates resolve only
   to the customer on the qualifying account. A missing or invalid phone number
@@ -656,9 +658,24 @@ Support to answer. Without it the chat returns the "not configured yet" message.
 - When an administrator changes a customer's assigned staff member, GLV queues a
   customer SMS naming the new staff member and giving their phone number. Bulk
   reassignment queues one notice for each customer whose assigned staff actually
-  changed. SMS must be enabled, and both customer and new staff need valid Ghana
-  phone numbers; otherwise the assignment is saved without a notice. If the
+  changed. SMS must be enabled. The customer-facing notice needs valid Ghana numbers
+  for both parties; the new-staff alert only needs the staff member's valid number.
+  Unusable recipient numbers skip only that recipient's message, while the
+  assignment still saves. If the
   customer is reassigned again before delivery, the old notice is cancelled.
+- On an actual staff assignment or reassignment, GLV also queues an SMS to the
+  newly assigned staff member with the customer's full name, GLV customer ID and
+  primary phone number (or "not recorded" when missing). The template is editable
+  in Settings > SMS. Staff alerts are skipped when SMS is paused, the new staff
+  member is inactive or their phone is unusable. A queued staff alert is cancelled
+  if the customer is assigned to someone else before dispatch.
+- Admins and Super Admins can search `/settings/sms/history` by customer name, GLV
+  ID, primary phone or alternative phone, then filter by date, message type and
+  status. The timeline combines SMS queue records and customer communication
+  records, includes assignment alerts sent to staff, and shows provider campaign
+  IDs and errors. `ACCEPTED` means provider accepted, not handset delivery; check
+  BMS campaign history for delivery confirmation. The view shows the latest 200
+  matches for the selected customer.
 - Every outbound SMS, including staff messages and administrator-written custom
   SMS, ends with `For support, contact 0549565816.` The footer is added once across
   the BMS and Twilio SMS routes. Email and WhatsApp messages are unchanged.

@@ -82,7 +82,7 @@ export function supportSystemPrompt(context: {
     "- Activity (/activity): collection and activity charts.",
     "- Audit logs (/audit-logs): read-only history of sensitive changes.",
     "- Settings (/settings): company identity, business rules, salary, receipts, security, notifications, product categories, appearance, backup and restore.",
-    "- SMS (/settings/sms): message templates and the delivery queue, sent through BMS Africa.",
+    "- SMS (/settings/sms): templates and delivery queue. Admins can search customer-linked SMS history at /settings/sms/history. A new assignment alerts the customer and newly assigned staff when eligible.",
     `  SMS notifications are currently ${context.smsEnabled ? "enabled" : "paused"}.`,
     "",
     "## Business rules that matter",

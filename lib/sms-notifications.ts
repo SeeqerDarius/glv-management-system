@@ -15,6 +15,7 @@ type Client = Prisma.TransactionClient;
 const money = (value: number, currency = "GHS") => `${currency} ${value.toFixed(2)}`;
 export const CUSTOMER_CUSTOM_MESSAGE_TYPE = "CUSTOMER_CUSTOM_MESSAGE";
 export const CUSTOMER_STAFF_REASSIGNED_TYPE = "CUSTOMER_STAFF_REASSIGNED";
+export const STAFF_CUSTOMER_ASSIGNED_TYPE = "STAFF_CUSTOMER_ASSIGNED";
 
 const NO_RECIPIENT_REASON = "No usable phone number on the record. Nothing was sent.";
 
@@ -163,6 +164,62 @@ export async function queueCustomerStaffReassignmentSms(
       entity: "Customer",
       entityId: customer.id,
       newValue: JSON.stringify({ notificationId: message.id, staffId: staff.id, recipient, staffPhone: displayStaffPhone }),
+    } });
+  }
+  return message?.id ?? null;
+}
+
+/** Notify the newly assigned staff member with the customer's contact details. */
+export async function queueStaffCustomerAssignedSms(
+  tx: Client,
+  input: { customerId: string; staffId: string; userId: string },
+) {
+  const [customer, staff, settings] = await Promise.all([
+    tx.customer.findUnique({
+      where: { id: input.customerId },
+      select: { id: true, customerId: true, fullName: true, phone: true, staffId: true },
+    }),
+    tx.staff.findUnique({
+      where: { id: input.staffId },
+      select: { id: true, phone: true, active: true },
+    }),
+    tx.setting.findFirst({ select: { smsNotificationsEnabled: true, smsStaffCustomerAssignedTemplate: true } }),
+  ]);
+  if (!customer || customer.staffId !== input.staffId || !staff?.active || !settings?.smsNotificationsEnabled) return null;
+  const recipient = normalizeSmsPhone(staff.phone);
+  if (!recipient) return null;
+  const normalizedCustomerPhone = normalizeSmsPhone(customer.phone);
+  const customerPhone = normalizedCustomerPhone
+    ? `0${normalizedCustomerPhone.slice(4)}`
+    : "not recorded";
+  const body = renderSmsTemplate("staffCustomerAssigned", settings.smsStaffCustomerAssignedTemplate, {
+    customerName: customer.fullName,
+    customerId: customer.customerId,
+    customerPhone,
+  });
+  const dedupeKey = `${STAFF_CUSTOMER_ASSIGNED_TYPE}:${customer.id}:${staff.id}:${randomUUID()}`;
+  const created = await tx.smsNotification.createMany({
+    data: [{
+      type: STAFF_CUSTOMER_ASSIGNED_TYPE,
+      sourceId: customer.id,
+      dedupeKey,
+      recipient,
+      body: appendSmsSupportFooter(body),
+      status: "PENDING",
+      scheduledAt: new Date(),
+      lastError: null,
+    }],
+    skipDuplicates: true,
+  });
+  if (!created.count) return null;
+  const message = await tx.smsNotification.findUnique({ where: { dedupeKey }, select: { id: true } });
+  if (message) {
+    await tx.auditLog.create({ data: {
+      userId: input.userId,
+      action: "QUEUE_STAFF_CUSTOMER_ASSIGNED_SMS",
+      entity: "Customer",
+      entityId: customer.id,
+      newValue: JSON.stringify({ notificationId: message.id, staffId: staff.id, recipient }),
     } });
   }
   return message?.id ?? null;
@@ -475,6 +532,17 @@ async function currentRecipient(message: { type: string; sourceId: string; dedup
     });
     const assignedStaffId = message.dedupeKey.split(":")[2];
     return customer?.staffId === assignedStaffId ? { phone: customer.phone } : null;
+  }
+  if (message.type === STAFF_CUSTOMER_ASSIGNED_TYPE) {
+    const customer = await prisma.customer.findUnique({
+      where: { id: message.sourceId },
+      select: { staffId: true },
+    });
+    const assignedStaffId = message.dedupeKey.split(":")[2];
+    const staff = assignedStaffId
+      ? await prisma.staff.findUnique({ where: { id: assignedStaffId }, select: { phone: true, active: true } })
+      : null;
+    return customer?.staffId === assignedStaffId && staff?.active ? { phone: staff.phone } : null;
   }
   const account = await prisma.customerAccount.findUnique({ where: { id: message.sourceId }, include: accountInclude });
   if (!account || ["CLOSED", "CANCELLED", "ARCHIVED", "SUSPENDED"].includes(account.status)) return null;

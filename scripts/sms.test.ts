@@ -64,6 +64,15 @@ test("customer reassignment template exposes the new staff identity and contact 
   assert.match(rendered, /0541112233/);
   assert.throws(() => validateSmsTemplate("staffReassignment", "Hello {{rank}}"), /not available/);
 });
+test("staff assignment template includes the customer's name, GLV ID and primary phone", () => {
+  const rendered = renderSmsTemplate("staffCustomerAssigned", null, {
+    customerName: "Ama Mensah", customerId: "GLV/JUL/26/001", customerPhone: "0541112233",
+  });
+  assert.match(rendered, /Ama Mensah/);
+  assert.match(rendered, /GLV\/JUL\/26\/001/);
+  assert.match(rendered, /0541112233/);
+  assert.throws(() => validateSmsTemplate("staffCustomerAssigned", "Hello {{staffPhone}}"), /not available/);
+});
 test("missed-payment template supports the assigned staff first name", () => {
   assert.equal(
     renderSmsTemplate("missedWeek", "Hello {{customerName}}, contact {{staffName}}.", { customerName: "Kwame", staffName: "Ama" }),

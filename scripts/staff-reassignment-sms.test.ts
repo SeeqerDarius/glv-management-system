@@ -80,3 +80,45 @@ test("reassignment notice is skipped when SMS is paused or the new staff number 
     customerId: "customer-1", staffId: "staff-2", userId: "admin-1",
   }), null);
 });
+
+test("newly assigned staff receives the customer name, GLV ID and primary phone", async () => {
+  process.env.DATABASE_URL = "postgresql://test:test@localhost:1/test";
+  const state = { created: [] as Array<{ type: string; recipient: string; body: string }>, audits: [] as unknown[] };
+  (globalThis as unknown as { prisma: unknown }).prisma = {
+    setting: { findFirst() {} },
+    customer: { findUnique() {} },
+    staff: { findUnique() {} },
+    smsNotification: { createMany() {}, findUnique() {} },
+    auditLog: { create() {} },
+  };
+  const { prisma } = await import("../lib/prisma");
+  mock.method(prisma.setting, "findFirst", async () => ({
+    smsNotificationsEnabled: true,
+    smsStaffCustomerAssignedTemplate: "New: {{customerName}}, {{customerId}}, phone {{customerPhone}}",
+  }));
+  mock.method(prisma.customer, "findUnique", async () => ({
+    id: "customer-1", customerId: "GLV/JUL/26/001", fullName: "Ama Mensah",
+    phone: "0241234567", staffId: "staff-2",
+  }));
+  mock.method(prisma.staff, "findUnique", async () => ({
+    id: "staff-2", phone: "0541112233", active: true,
+  }));
+  mock.method(prisma.smsNotification, "createMany", async ({ data }: { data: typeof state.created }) => {
+    state.created.push(...data);
+    return { count: 1 };
+  });
+  mock.method(prisma.smsNotification, "findUnique", async () => ({ id: "sms-staff-1" }));
+  mock.method(prisma.auditLog, "create", async ({ data }: { data: unknown }) => { state.audits.push(data); });
+
+  const { queueStaffCustomerAssignedSms } = await import("../lib/sms-notifications");
+  const id = await queueStaffCustomerAssignedSms(prisma, {
+    customerId: "customer-1", staffId: "staff-2", userId: "admin-1",
+  });
+  assert.equal(id, "sms-staff-1");
+  assert.equal(state.created.length, 1);
+  assert.equal(state.created[0].type, "STAFF_CUSTOMER_ASSIGNED");
+  assert.equal(state.created[0].recipient, "+233541112233");
+  assert.match(state.created[0].body, /Ama Mensah, GLV\/JUL\/26\/001, phone 0241234567/);
+  assert.ok(state.created[0].body.endsWith(SMS_SUPPORT_FOOTER));
+  assert.equal(state.audits.length, 1);
+});

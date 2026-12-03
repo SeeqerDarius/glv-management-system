@@ -10,6 +10,7 @@ import {
   CircleDollarSignIcon,
   HandCoinsIcon,
   HouseIcon,
+  MessageSquareTextIcon,
   PackageIcon,
   PackageOpenIcon,
   ScrollTextIcon,
@@ -41,6 +42,7 @@ const navigation = [
   },
   { href: "/reports", label: "Reports", icon: ChartNoAxesCombinedIcon, permission: UserPermission.VIEW_REPORTS, adminSection: true },
   { href: "/audit-logs", label: "Audit Logs", icon: ScrollTextIcon, permission: UserPermission.VIEW_AUDIT_LOGS, adminSection: true },
+  { href: "/settings/sms/history", label: "SMS History", icon: MessageSquareTextIcon, adminOnly: true, adminSection: true },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ] satisfies Array<{
   href: string;
@@ -106,6 +108,8 @@ export function DashboardNav({
           const isActive =
             item.href === "/dashboard"
               ? pathname === item.href
+              : item.href === "/settings"
+                ? pathname === item.href
               : item.href === "/staff"
                 ? pathname === item.href || (pathname.startsWith("/staff/") && !pathname.startsWith("/staff/applications"))
                 : pathname === item.href || pathname.startsWith(`${item.href}/`);

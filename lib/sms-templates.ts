@@ -1,4 +1,4 @@
-export const SMS_TEMPLATE_KEYS = ["salary", "welcome", "progress70", "missedWeek", "weeklySummary", "weeklySummaryShort", "weeklyStaffPerformance", "staffReassignment"] as const;
+export const SMS_TEMPLATE_KEYS = ["salary", "welcome", "progress70", "missedWeek", "weeklySummary", "weeklySummaryShort", "weeklyStaffPerformance", "staffReassignment", "staffCustomerAssigned"] as const;
 export type SmsTemplateKey = (typeof SMS_TEMPLATE_KEYS)[number];
 
 export const SMS_TEMPLATE_DEFINITIONS: Record<SmsTemplateKey, {
@@ -63,6 +63,13 @@ export const SMS_TEMPLATE_DEFINITIONS: Record<SmsTemplateKey, {
     defaultTemplate: "Rock Frost Group: Hello {{customerName}}, your GLV account is now assigned to {{staffName}} ({{staffCode}}). You can reach {{staffName}} on {{staffPhone}} for account matters.",
     placeholders: ["customerName", "staffName", "staffCode", "staffPhone"],
     previewValues: { customerName: "Ama", staffName: "Juliet", staffCode: "JUL", staffPhone: "0541112233" },
+  },
+  staffCustomerAssigned: {
+    label: "New customer assigned to staff",
+    description: "Sent to the newly assigned staff member with the customer's name, GLV ID and primary phone number.",
+    defaultTemplate: "GLV: New customer assigned: {{customerName}} ({{customerId}}), primary phone {{customerPhone}}. Please contact them to introduce yourself and support their account.",
+    placeholders: ["customerName", "customerId", "customerPhone"],
+    previewValues: { customerName: "Ama Mensah", customerId: "GLV/JUL/26/001", customerPhone: "0541112233" },
   },
 };
 

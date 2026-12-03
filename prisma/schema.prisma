@@ -502,6 +502,7 @@ model Setting {
   smsWeeklySummaryShortTemplate   String?   @db.Text
   smsWeeklyStaffPerformanceTemplate String?  @db.Text
   smsCustomerStaffReassignmentTemplate String? @db.Text
+  smsStaffCustomerAssignedTemplate String? @db.Text
   whatsappRemindersEnabled        Boolean   @default(false)
   theme                           String    @default("light")
   primaryColor                    String    @default("#84cc16")
