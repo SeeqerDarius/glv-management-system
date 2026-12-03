@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { renderSmsTemplate, SMS_TEMPLATE_DEFINITIONS, type SmsTemplateKey } from "@/lib/sms-templates";
+import { appendSmsSupportFooter } from "@/lib/sms-message";
 
 export function SmsTemplateEditor({ templateKey, initialValue }: { templateKey: SmsTemplateKey; initialValue: string }) {
   const definition = SMS_TEMPLATE_DEFINITIONS[templateKey];
   const [value, setValue] = useState(initialValue);
   let preview = "";
   let error = "";
-  try { preview = renderSmsTemplate(templateKey, value, definition.previewValues); }
+  try { preview = appendSmsSupportFooter(renderSmsTemplate(templateKey, value, definition.previewValues)); }
   catch (cause) { error = cause instanceof Error ? cause.message : "Invalid message template."; }
 
   return <section className="space-y-3 rounded-lg border p-4">

@@ -46,7 +46,7 @@ test("a Sunday deposit queues only that staff member's performance SMS for Monda
           status: active ? "ACTIVE" : "DORMANT",
           balance: 100,
           startDate: new Date("2026-11-16T00:00:00.000Z"),
-          expectedEndDate: new Date("2026-12-01T00:00:00.000Z"),
+          expectedEndDate: new Date("2026-12-15T00:00:00.000Z"),
           dailyAmount,
           customer: { staffId },
         });

@@ -43,7 +43,7 @@ export default async function SmsPage() {
     </section>
     <form action={updateSmsTemplates} className="space-y-4 rounded-lg border bg-white p-4">
       <div><h2 className="text-lg font-semibold">Message templates</h2>
-        <p className="mt-1 text-sm text-gray-600">Choose a placeholder to insert live GLV data. Staff and customer name placeholders always use the recipient&apos;s first name. Changes apply to notifications queued after you save; messages already in the delivery queue keep their reviewed wording.</p></div>
+        <p className="mt-1 text-sm text-gray-600">Choose a placeholder to insert live GLV data. Customer names use the customer&apos;s first name; the reassignment template can include the new staff member&apos;s full name, staff code and phone number. Previews include the standard support footer. Changes apply to notifications queued after you save; messages already in the delivery queue keep their reviewed wording.</p></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <SmsTemplateEditor templateKey="salary" initialValue={smsTemplateValue("salary", settings?.smsSalaryTemplate)} />
         <SmsTemplateEditor templateKey="welcome" initialValue={smsTemplateValue("welcome", settings?.smsWelcomeTemplate)} />
@@ -52,6 +52,7 @@ export default async function SmsPage() {
         <SmsTemplateEditor templateKey="weeklySummary" initialValue={smsTemplateValue("weeklySummary", settings?.smsWeeklySummaryTemplate)} />
         <SmsTemplateEditor templateKey="weeklySummaryShort" initialValue={smsTemplateValue("weeklySummaryShort", settings?.smsWeeklySummaryShortTemplate)} />
         <SmsTemplateEditor templateKey="weeklyStaffPerformance" initialValue={smsTemplateValue("weeklyStaffPerformance", settings?.smsWeeklyStaffPerformanceTemplate)} />
+        <SmsTemplateEditor templateKey="staffReassignment" initialValue={smsTemplateValue("staffReassignment", settings?.smsCustomerStaffReassignmentTemplate)} />
       </div>
       <div className="flex flex-wrap gap-3">
         <PlainSubmitButton pendingLabel="Saving" className="rounded bg-green-800 px-4 py-2 font-medium text-white">Save message templates</PlainSubmitButton>
@@ -70,6 +71,7 @@ export default async function SmsPage() {
           ["Weekly summary — target met", "A staff deposit is recorded and the customer paid at least their expected weekly amount", "Once per paying customer assigned to that staff member each week"],
           ["Weekly summary — below target", "A staff deposit is recorded and the customer paid less than their expected weekly amount", "Once per paying customer assigned to that staff member each week"],
           ["Weekly staff performance", "A staff deposit dated in the current or just-ended week queues that staff member's SMS for Monday at 08:00 Ghana time", "The message uses Weekly Recorded and active-account rank for the backdated week, plus the target for the following week. Late deposits for the just-ended week are sent after recording if Monday 08:00 has passed. The deposit amount only triggers sending."],
+          ["Customer staff reassignment", "An administrator reassigns a customer to a different staff member", "Once per actual staff change; includes the new staff member's name, code and phone number."],
         ].map(row => <tr key={row[0]} className="border-t">{row.map(cell => <td key={cell} className="p-2">{cell}</td>)}</tr>)}</tbody>
       </table></div>
     </section>

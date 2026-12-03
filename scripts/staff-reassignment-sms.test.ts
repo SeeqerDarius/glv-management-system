@@ -15,7 +15,10 @@ test("staff reassignment SMS names the new staff member and includes the staff a
     auditLog: { create() {} },
   };
   const { prisma } = await import("../lib/prisma");
-  mock.method(prisma.setting, "findFirst", async () => ({ smsNotificationsEnabled: true }));
+  mock.method(prisma.setting, "findFirst", async () => ({
+    smsNotificationsEnabled: true,
+    smsCustomerStaffReassignmentTemplate: "Hi {{customerName}}, {{staffName}} ({{staffCode}}) now manages your account. Call {{staffPhone}}.",
+  }));
   mock.method(prisma.customer, "findUnique", async () => ({
     id: "customer-1", fullName: "Ama Mensah", phone: "0241234567", staffId: "staff-2",
   }));

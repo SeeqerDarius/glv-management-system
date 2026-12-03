@@ -394,6 +394,7 @@ The following migrations are applied to production:
 || `20261022120000_receipt_counter_seed_prefixes` | Applied 2026-10-22 | Seeds counters for existing receipt numbers whose configured prefix contains slash-separated segments, such as `GLV/RCPT`. |
 || `20261028120000_weekly_staff_performance_sms` | Applied 2026-10-28 | Adds the editable weekly staff performance SMS template to `Setting`; the checksum was recorded and verified after applying the additive SQL through Supabase. |
 || `20261116100000_catch_up_weekly_staff_sms` | Applied 2026-11-16 | Adds an index on `StaffDeposit.createdAt`. The later event-driven behavior no longer scans that index: the completed-week performance SMS is queued only for the staff member whose deposit was just recorded. |
+|| `20261203100000_sms_customer_staff_reassignment_template` | Applied 2026-12-03 | Adds the saved customer staff reassignment SMS template to `Setting`; the Prisma migration ledger row and SHA-256 checksum were verified after applying the additive SQL through Supabase. |
 
 All previous migrations are applied to the production Supabase project (`pgwpiujoghimdtjkzaed`), most recently:
 
@@ -596,7 +597,7 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   of five. Qualifying mutations and authenticated notification polling also drain
   pending messages. Monitor backlog; larger deployments need a more frequent scheduler.
 - Super administrators open `/settings/sms` from Settings to configure the master
-  SMS enable switch, verify the BMS API/sender status, review all seven automatic
+  SMS enable switch, verify the BMS API/sender status, review all eight automatic
   notification rules, inspect the latest 100 messages, and retry FAILED entries
   after fixing their cause. ACCEPTED means
   provider acceptance, not handset delivery; check BMS campaign history with its ID.
@@ -612,16 +613,16 @@ Support to answer. Without it the chat returns the "not configured yet" message.
 - Verification: `npx tsx --test scripts/*.test.ts`, `npx tsc --noEmit`, `npm run lint`,
   `npm run build`. Run `npm run db:deploy` separately before releasing schema changes.
   Production migration, authenticated UI and real SMS delivery remain separate gates.
-- Super administrators can edit seven templates on Settings > SMS: Salary payment,
+- Super administrators can edit eight templates on Settings > SMS: Salary payment,
   Customer welcome, 70% progress, Missed payment, Weekly summary - target met, and
-  Weekly summary - below target, and Weekly staff performance. The below-target message is stored in
+  Weekly summary - below target, Weekly staff performance, and Customer staff reassignment. The below-target message is stored in
   `Setting.smsWeeklySummaryShortTemplate` (migration
   `20260917090000_sms_weekly_summary_short_template`) and is the only template that
   offers `{{shortfallAmount}}`; the two customer weekly templates offer `{{expectedAmount}}`. Each editor lists only the
   placeholders valid for that message and shows a sample preview. Templates cannot
   be empty, exceed 612 characters, or contain an unavailable/incomplete placeholder.
   Saving affects newly queued notifications only; an existing queue row keeps its
-  reviewed message snapshot. Reset all restores GLV's seven defaults. Salary messages
+  reviewed message snapshot. Reset all restores GLV's eight defaults. The Customer staff reassignment template accepts `{{customerName}}`, `{{staffName}}`, `{{staffCode}}`, and `{{staffPhone}}`; it is used for single and bulk staff changes. Salary messages
   resolve only to the staff member on that salary payment, weekly staff performance
   resolves to the staff member on the report, and customer templates resolve only
   to the customer on the qualifying account. A missing or invalid phone number

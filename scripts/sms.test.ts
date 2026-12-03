@@ -56,6 +56,14 @@ test("weekly staff performance template matches Weekly Recorded wording and new-
     /not available/
   );
 });
+test("customer reassignment template exposes the new staff identity and contact number", () => {
+  const values = { customerName: "Ama", staffName: "Juliet Quaye", staffCode: "JUL", staffPhone: "0541112233" };
+  const rendered = renderSmsTemplate("staffReassignment", null, values);
+  assert.match(rendered, /Hello Ama/);
+  assert.match(rendered, /Juliet Quaye \(JUL\)/);
+  assert.match(rendered, /0541112233/);
+  assert.throws(() => validateSmsTemplate("staffReassignment", "Hello {{rank}}"), /not available/);
+});
 test("missed-payment template supports the assigned staff first name", () => {
   assert.equal(
     renderSmsTemplate("missedWeek", "Hello {{customerName}}, contact {{staffName}}.", { customerName: "Kwame", staffName: "Ama" }),

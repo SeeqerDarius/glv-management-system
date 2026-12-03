@@ -125,7 +125,7 @@ export async function queueCustomerStaffReassignmentSms(
       where: { id: input.staffId },
       select: { id: true, fullName: true, code: true, phone: true, active: true },
     }),
-    tx.setting.findFirst({ select: { smsNotificationsEnabled: true } }),
+    tx.setting.findFirst({ select: { smsNotificationsEnabled: true, smsCustomerStaffReassignmentTemplate: true } }),
   ]);
   if (!customer || customer.staffId !== input.staffId || !staff?.active) return null;
   if (!settings?.smsNotificationsEnabled) return null;
@@ -133,7 +133,12 @@ export async function queueCustomerStaffReassignmentSms(
   const staffPhone = normalizeSmsPhone(staff.phone);
   if (!recipient || !staffPhone) return null;
   const displayStaffPhone = `0${staffPhone.slice(4)}`;
-  const body = appendSmsSupportFooter(`Hello ${smsFirstName(customer.fullName)}, your GLV account is now assigned to ${staff.fullName} (${staff.code}). You can reach ${smsFirstName(staff.fullName)} on ${displayStaffPhone} for account matters.`);
+  const body = appendSmsSupportFooter(renderSmsTemplate("staffReassignment", settings.smsCustomerStaffReassignmentTemplate, {
+    customerName: smsFirstName(customer.fullName),
+    staffName: staff.fullName,
+    staffCode: staff.code,
+    staffPhone: displayStaffPhone,
+  }));
   const dedupeKey = `${CUSTOMER_STAFF_REASSIGNED_TYPE}:${customer.id}:${staff.id}:${randomUUID()}`;
   const created = await tx.smsNotification.createMany({
     data: [{

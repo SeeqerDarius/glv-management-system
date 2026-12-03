@@ -1,4 +1,4 @@
-export const SMS_TEMPLATE_KEYS = ["salary", "welcome", "progress70", "missedWeek", "weeklySummary", "weeklySummaryShort", "weeklyStaffPerformance"] as const;
+export const SMS_TEMPLATE_KEYS = ["salary", "welcome", "progress70", "missedWeek", "weeklySummary", "weeklySummaryShort", "weeklyStaffPerformance", "staffReassignment"] as const;
 export type SmsTemplateKey = (typeof SMS_TEMPLATE_KEYS)[number];
 
 export const SMS_TEMPLATE_DEFINITIONS: Record<SmsTemplateKey, {
@@ -56,6 +56,13 @@ export const SMS_TEMPLATE_DEFINITIONS: Record<SmsTemplateKey, {
     defaultTemplate: "GLV: Hello {{staffName}}, last week you collected {{previousWeekCollection}}, reaching {{targetAchievement}} of target. You ranked {{rank}} of {{rankedStaffCount}} staff. This week's collection target is {{newWeekTarget}}. Keep going!",
     placeholders: ["staffName", "previousWeekDeposit", "previousWeekCollection", "targetAchievement", "rank", "rankedStaffCount", "newWeekTarget", "previousWeekStart", "previousWeekEnd", "newWeekStart", "newWeekEnd"],
     previewValues: { staffName: "Ama", previousWeekDeposit: "GHS 1,250.00", previousWeekCollection: "GHS 1,250.00", targetAchievement: "83.33%", rank: "2", rankedStaffCount: "8", newWeekTarget: "GHS 1,500.00", previousWeekStart: "2026-10-19", previousWeekEnd: "2026-10-25", newWeekStart: "2026-10-26", newWeekEnd: "2026-11-01" },
+  },
+  staffReassignment: {
+    label: "Customer staff reassignment",
+    description: "Sent when an administrator assigns a customer to a different staff member. Includes the customer's first name, the new staff member's full name, staff code and phone number.",
+    defaultTemplate: "Rock Frost Group: Hello {{customerName}}, your GLV account is now assigned to {{staffName}} ({{staffCode}}). You can reach {{staffName}} on {{staffPhone}} for account matters.",
+    placeholders: ["customerName", "staffName", "staffCode", "staffPhone"],
+    previewValues: { customerName: "Ama", staffName: "Juliet", staffCode: "JUL", staffPhone: "0541112233" },
   },
 };
 
