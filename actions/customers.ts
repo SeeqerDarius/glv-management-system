@@ -175,6 +175,7 @@ export async function createCustomer(
 
   const fullName = cleanInput(formData.get("fullName"));
   const phone = cleanInput(formData.get("phone"));
+  const alternativePhone = cleanInput(formData.get("alternativePhone"));
   const email = cleanInput(formData.get("email"));
   const productId = cleanInput(formData.get("productId"));
   const startDateValue = cleanInput(formData.get("startDate"));
@@ -326,6 +327,7 @@ export async function createCustomer(
             customerId,
             fullName,
             phone: phone || null,
+            alternativePhone: alternativePhone || null,
             email: email || null,
             address: cleanInput(formData.get("address")) || null,
             nationalId: cleanInput(formData.get("nationalId")) || null,
@@ -487,6 +489,7 @@ export async function updateCustomer(formData: FormData): Promise<void> {
     data: {
       fullName: cleanInput(formData.get("fullName")),
       phone: cleanInput(formData.get("phone")) || null,
+      alternativePhone: cleanInput(formData.get("alternativePhone")) || null,
       email: cleanInput(formData.get("email")) || null,
       address: cleanInput(formData.get("address")) || null,
       nationalId: cleanInput(formData.get("nationalId")) || null,

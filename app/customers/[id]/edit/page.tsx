@@ -84,12 +84,22 @@ export default async function EditCustomerPage({
         </label>
 
         <label className="block space-y-1">
-          <span className="text-sm font-medium text-gray-700">Phone</span>
+          <span className="text-sm font-medium text-gray-700">Primary phone (used for SMS)</span>
           <input
             name="phone"
             defaultValue={customer.phone ?? ""}
             className="w-full rounded border p-3"
           />
+        </label>
+
+        <label className="block space-y-1">
+          <span className="text-sm font-medium text-gray-700">Alternative phone</span>
+          <input
+            name="alternativePhone"
+            defaultValue={customer.alternativePhone ?? ""}
+            className="w-full rounded border p-3"
+          />
+          <span className="text-xs text-gray-500">Stored for reference. SMS messages continue to use the primary phone number.</span>
         </label>
 
         <label className="block space-y-1">

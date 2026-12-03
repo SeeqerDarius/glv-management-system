@@ -66,16 +66,18 @@ export async function GET(request: NextRequest) {
           { fullName: { contains: q, mode: "insensitive" as const } },
           { customerId: { contains: q, mode: "insensitive" as const } },
           { phone: { contains: q, mode: "insensitive" as const } },
+          { alternativePhone: { contains: q, mode: "insensitive" as const } },
         ] }] : []),
       ] };
       const customers = await prisma.customer.findMany({ where, orderBy: sort, select: {
-        customerId: true, fullName: true, phone: true,
+        customerId: true, fullName: true, phone: true, alternativePhone: true,
         staff: { select: { code: true, fullName: true } },
         accounts: { select: { balance: true, status: true, product: { select: { name: true } } } },
       } });
       const title = staffId ? `Customers - ${customers[0]?.staff.code ?? "Staff"} ${customers[0]?.staff.fullName ?? ""}` : "GLV Customer Directory";
       const rows = customers.map((customer) => ({
         customerId: customer.customerId, name: customer.fullName, phone: customer.phone ?? "",
+        alternativePhone: customer.alternativePhone ?? "",
         staffCode: customer.staff.code, staffName: customer.staff.fullName,
         accounts: customer.accounts.length,
         activeAccounts: customer.accounts.filter((account) => account.status === AccountStatus.ACTIVE).length,
@@ -85,7 +87,7 @@ export async function GET(request: NextRequest) {
       const fileSuffix = staffId ? `${customers[0]?.staff.code ?? "Staff"}-Customers` : "All-Staff-Customers";
       if (format === "pdf") {
         const lines = [`${customers.length} customers${q ? ` | Search: ${q}` : ""}`, "", ...rows.flatMap((row) => [
-          `${row.customerId} | ${row.name} | ${row.phone || "No phone"} | ${row.staffCode} - ${row.staffName}`,
+          `${row.customerId} | ${row.name} | Primary: ${row.phone || "No phone"} | Alternative: ${row.alternativePhone || "-"} | ${row.staffCode} - ${row.staffName}`,
           `Accounts: ${row.accounts} (${row.activeAccounts} active) | Outstanding: GHS ${row.balance.toFixed(2)} | Products: ${row.products || "-"}`, "",
         ])];
         return new NextResponse(buildTextPdf(title, lines), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="GLV-${fileSuffix}.pdf"`, "Cache-Control": "no-store" } });
@@ -94,13 +96,13 @@ export async function GET(request: NextRequest) {
       const sheet = workbook.addWorksheet("Customers");
       sheet.columns = [
         { header: "Customer ID", key: "customerId", width: 20 }, { header: "Name", key: "name", width: 28 },
-        { header: "Phone", key: "phone", width: 18 }, { header: "Staff Code", key: "staffCode", width: 14 },
+        { header: "Primary Phone (SMS)", key: "phone", width: 22 }, { header: "Alternative Phone", key: "alternativePhone", width: 22 }, { header: "Staff Code", key: "staffCode", width: 14 },
         { header: "Staff Name", key: "staffName", width: 24 }, { header: "Accounts", key: "accounts", width: 12 },
         { header: "Active Accounts", key: "activeAccounts", width: 16 },
         { header: "Outstanding Balance (GHS)", key: "balance", width: 26, style: { numFmt: '"GHS" #,##0.00' } },
         { header: "Products", key: "products", width: 42 },
       ];
-      sheet.addRows(rows); sheet.views = [{ state: "frozen", ySplit: 1 }]; sheet.autoFilter = "A1:I1";
+      sheet.addRows(rows); sheet.views = [{ state: "frozen", ySplit: 1 }]; sheet.autoFilter = "A1:J1";
       sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
       sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF17351F" } };
       const buffer = await workbook.xlsx.writeBuffer();

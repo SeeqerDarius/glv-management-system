@@ -101,7 +101,8 @@ export function CustomerForm({ action, staff, products, existingCustomers, canAs
         ) : null}
         {state.errors?.fullName ? <p className="text-sm text-red-700">{state.errors.fullName}</p> : null}
       </label>
-      <label className="block space-y-1"><span className="text-sm font-medium text-gray-700">Phone <span className="font-normal text-gray-400">(optional)</span></span><input name="phone" className="w-full rounded border p-3" />{state.errors?.phone ? <p className="text-sm text-red-700">{state.errors.phone}</p> : null}</label>
+      <label className="block space-y-1"><span className="text-sm font-medium text-gray-700">Primary phone <span className="font-normal text-gray-400">(used for SMS, optional)</span></span><input name="phone" className="w-full rounded border p-3" /></label>
+      <label className="block space-y-1"><span className="text-sm font-medium text-gray-700">Alternative phone <span className="font-normal text-gray-400">(optional, not used for SMS)</span></span><input name="alternativePhone" className="w-full rounded border p-3" /></label>
       <label className="block space-y-1"><span className="text-sm font-medium text-gray-700">Email <span className="font-normal text-gray-400">(optional)</span></span><input name="email" type="email" className="w-full rounded border p-3" /></label>
       <label className="block space-y-1"><span className="text-sm font-medium text-gray-700">Address</span><textarea name="address" className="min-h-24 w-full rounded border p-3" /></label>
       <label className="block space-y-1"><span className="text-sm font-medium text-gray-700">National ID <span className="font-normal text-gray-400">(optional)</span></span><input name="nationalId" className="w-full rounded border p-3" /></label>

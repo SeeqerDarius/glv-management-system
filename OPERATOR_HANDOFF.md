@@ -166,6 +166,12 @@ The first-login/password-reset loop was previously fixed. Do not regress it.
 - Customer Directory has PDF and Excel exports. They include every record
   matching the current search/staff/sort filters, across every page, with staff
   ownership, account counts, active account counts, balances and product names.
+- Customer profiles store a primary phone and an optional alternative phone.
+  Only the primary phone is used for customer SMS and the custom SMS form. The
+  alternative is for reference, searchable in the directory, and included in
+  customer PDF/Excel exports. Migration `20261203120000_add_customer_alternative_phone`
+  adds the nullable `Customer.alternativePhone` column without changing existing
+  phone values or SMS recipients.
 - Reports has a selectable monthly staff performance report and PDF/Excel
   exports. It compares recorded monthly deposits with expected daily collections
   for every assigned unpaid account except Cancelled and Closed over eligible
@@ -395,6 +401,7 @@ The following migrations are applied to production:
 || `20261028120000_weekly_staff_performance_sms` | Applied 2026-10-28 | Adds the editable weekly staff performance SMS template to `Setting`; the checksum was recorded and verified after applying the additive SQL through Supabase. |
 || `20261116100000_catch_up_weekly_staff_sms` | Applied 2026-11-16 | Adds an index on `StaffDeposit.createdAt`. The later event-driven behavior no longer scans that index: the completed-week performance SMS is queued only for the staff member whose deposit was just recorded. |
 || `20261203100000_sms_customer_staff_reassignment_template` | Applied 2026-12-03 | Adds the saved customer staff reassignment SMS template to `Setting`; the Prisma migration ledger row and SHA-256 checksum were verified after applying the additive SQL through Supabase. |
+|| `20261203120000_add_customer_alternative_phone` | Applied 2026-12-03 | Adds nullable `Customer.alternativePhone`; production column and Prisma ledger checksum verified. Existing primary phone values and SMS recipients are unchanged. Checksum: `5c935b199ae69c1339a9ec04994e80151689e2f41e86f01470ee6be7297e78c9`. |
 
 All previous migrations are applied to the production Supabase project (`pgwpiujoghimdtjkzaed`), most recently:
 

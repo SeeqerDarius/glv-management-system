@@ -143,6 +143,7 @@ model Customer {
   customerId String            @unique
   fullName   String
   phone      String?
+  alternativePhone  String?
   email      String?
   address    String?
   nationalId String?

@@ -188,9 +188,15 @@ export default async function CustomerProfilePage({
           <h2 className="text-base font-semibold text-gray-950">Profile</h2>
           <dl className="mt-4 grid gap-3 text-sm">
             <div>
-              <dt className="text-gray-500">Phone</dt>
+              <dt className="text-gray-500">Primary phone (SMS)</dt>
               <dd className="font-medium text-gray-950">
                 {customer.phone || "-"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-gray-500">Alternative phone</dt>
+              <dd className="font-medium text-gray-950">
+                {customer.alternativePhone || "-"}
               </dd>
             </div>
             <div>
