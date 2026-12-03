@@ -403,6 +403,7 @@ The following migrations are applied to production:
 || `20261203100000_sms_customer_staff_reassignment_template` | Applied 2026-12-03 | Adds the saved customer staff reassignment SMS template to `Setting`; the Prisma migration ledger row and SHA-256 checksum were verified after applying the additive SQL through Supabase. |
 || `20261203120000_add_customer_alternative_phone` | Applied 2026-12-03 | Adds nullable `Customer.alternativePhone`; production column and Prisma ledger checksum verified. Existing primary phone values and SMS recipients are unchanged. Checksum: `5c935b199ae69c1339a9ec04994e80151689e2f41e86f01470ee6be7297e78c9`. |
 || `20261203130000_sms_staff_customer_assignment_template` | Applied 2026-12-03 | Adds the editable template for SMS alerts to newly assigned staff members. SHA-256: `f7f6415fad859268d9b1033fc8eb86f6d623bc77a9f0c882fddd293f82eca952`. |
+|| `20261203140000_staff_login_link_sms_template` | Applied 2026-12-03 | Adds the editable SMS template for staff login links. SHA-256: `70df8935c195dfc27cdda5f9c5a3af64971cc045b5029532bbd4bb6b0702faa0`. |
 
 All previous migrations are applied to the production Supabase project (`pgwpiujoghimdtjkzaed`), most recently:
 
@@ -605,7 +606,7 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   of five. Qualifying mutations and authenticated notification polling also drain
   pending messages. Monitor backlog; larger deployments need a more frequent scheduler.
 - Super administrators open `/settings/sms` from Settings to configure the master
-  SMS enable switch, verify the BMS API/sender status, review all nine automatic
+  SMS enable switch, verify the BMS API/sender status, review all ten automatic
   notification rules, inspect the latest 100 messages, and retry FAILED entries
   after fixing their cause. ACCEPTED means
   provider acceptance, not handset delivery; check BMS campaign history with its ID.
@@ -622,16 +623,16 @@ Support to answer. Without it the chat returns the "not configured yet" message.
 - Verification: `npx tsx --test scripts/*.test.ts`, `npx tsc --noEmit`, `npm run lint`,
   `npm run build`. Run `npm run db:deploy` separately before releasing schema changes.
   Production migration, authenticated UI and real SMS delivery remain separate gates.
-- Super administrators can edit nine templates on Settings > SMS: Salary payment,
+- Super administrators can edit ten templates on Settings > SMS: Salary payment,
   Customer welcome, 70% progress, Missed payment, Weekly summary - target met, and
-  Weekly summary - below target, Weekly staff performance, Customer staff reassignment, and New customer assigned to staff. The below-target message is stored in
+  Weekly summary - below target, Weekly staff performance, Customer staff reassignment, New customer assigned to staff, and Staff login link. The below-target message is stored in
   `Setting.smsWeeklySummaryShortTemplate` (migration
   `20260917090000_sms_weekly_summary_short_template`) and is the only template that
   offers `{{shortfallAmount}}`; the two customer weekly templates offer `{{expectedAmount}}`. Each editor lists only the
   placeholders valid for that message and shows a sample preview. Templates cannot
   be empty, exceed 612 characters, or contain an unavailable/incomplete placeholder.
   Saving affects newly queued notifications only; an existing queue row keeps its
-  reviewed message snapshot. Reset all restores GLV's nine defaults. The Customer staff reassignment template accepts `{{customerName}}`, `{{staffName}}`, `{{staffCode}}`, and `{{staffPhone}}`; it is used for single and bulk staff changes. New customer assigned to staff accepts `{{customerName}}`, `{{customerId}}`, and `{{customerPhone}}`, and sends the newly assigned staff member an alert for actual single and bulk assignment changes. Salary messages
+  reviewed message snapshot. Reset all restores GLV's ten defaults. The Customer staff reassignment template accepts `{{customerName}}`, `{{staffName}}`, `{{staffCode}}`, and `{{staffPhone}}`; it is used for single and bulk staff changes. New customer assigned to staff accepts `{{customerName}}`, `{{customerId}}`, and `{{customerPhone}}`, and sends the newly assigned staff member an alert for actual single and bulk assignment changes. The Staff login link template accepts `{{staffName}}`, `{{staffEmail}}`, and `{{signInUrl}}`; it is queued when a staff login is created and can be resent by a Super Admin from the staff profile. It links to the existing account's sign-in page, never sends the temporary password, and requires administrators to share that password separately. The sign-up page is an application form, so the SMS directs already-created staff to sign in. Staff without a valid phone, an active login, or enabled SMS are skipped. The sign-in link uses `NEXT_PUBLIC_APP_URL` when set, otherwise the production GLV URL. Salary messages
   resolve only to the staff member on that salary payment, weekly staff performance
   resolves to the staff member on the report, and customer templates resolve only
   to the customer on the qualifying account. A missing or invalid phone number
@@ -669,6 +670,13 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   in Settings > SMS. Staff alerts are skipped when SMS is paused, the new staff
   member is inactive or their phone is unusable. A queued staff alert is cancelled
   if the customer is assigned to someone else before dispatch.
+- When a staff login is created, GLV queues a sign-in link SMS if SMS is enabled
+  and the active staff profile has a valid phone. The SMS includes the staff email
+  and production sign-in URL, never the temporary password. A Super Admin can
+  resend it from the staff profile; resend is audited and shown in Settings > SMS.
+  The temporary password displayed after creation must be shared separately.
+  This is a sign-in link for the existing account, not `/signup`, which is an
+  application form. Provider acceptance still does not confirm delivery.
 - Admins and Super Admins can search `/settings/sms/history` by customer name, GLV
   ID, primary phone or alternative phone, then filter by date, message type and
   status. The timeline combines SMS queue records and customer communication

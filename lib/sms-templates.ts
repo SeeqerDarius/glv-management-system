@@ -1,4 +1,4 @@
-export const SMS_TEMPLATE_KEYS = ["salary", "welcome", "progress70", "missedWeek", "weeklySummary", "weeklySummaryShort", "weeklyStaffPerformance", "staffReassignment", "staffCustomerAssigned"] as const;
+export const SMS_TEMPLATE_KEYS = ["salary", "welcome", "progress70", "missedWeek", "weeklySummary", "weeklySummaryShort", "weeklyStaffPerformance", "staffReassignment", "staffCustomerAssigned", "staffLogin"] as const;
 export type SmsTemplateKey = (typeof SMS_TEMPLATE_KEYS)[number];
 
 export const SMS_TEMPLATE_DEFINITIONS: Record<SmsTemplateKey, {
@@ -70,6 +70,13 @@ export const SMS_TEMPLATE_DEFINITIONS: Record<SmsTemplateKey, {
     defaultTemplate: "GLV: New customer assigned: {{customerName}} ({{customerId}}), primary phone {{customerPhone}}. Please contact them to introduce yourself and support their account.",
     placeholders: ["customerName", "customerId", "customerPhone"],
     previewValues: { customerName: "Ama Mensah", customerId: "GLV/JUL/26/001", customerPhone: "0541112233" },
+  },
+  staffLogin: {
+    label: "Staff login link",
+    description: "Sent when a staff login is created or resent by an administrator from the staff profile. This link signs in to an already-created account; it is not the public staff application form.",
+    defaultTemplate: "GLV: Hello {{staffName}}, your staff login is ready. Sign in at {{signInUrl}} using {{staffEmail}} and the temporary password provided by your administrator. You will be asked to change it after signing in.",
+    placeholders: ["staffName", "staffEmail", "signInUrl"],
+    previewValues: { staffName: "Ellen", staffEmail: "ellen@example.com", signInUrl: "https://glv-management-system.vercel.app/login" },
   },
 };
 

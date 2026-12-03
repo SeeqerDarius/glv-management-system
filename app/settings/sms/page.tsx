@@ -57,6 +57,7 @@ export default async function SmsPage() {
         <SmsTemplateEditor templateKey="weeklyStaffPerformance" initialValue={smsTemplateValue("weeklyStaffPerformance", settings?.smsWeeklyStaffPerformanceTemplate)} />
         <SmsTemplateEditor templateKey="staffReassignment" initialValue={smsTemplateValue("staffReassignment", settings?.smsCustomerStaffReassignmentTemplate)} />
         <SmsTemplateEditor templateKey="staffCustomerAssigned" initialValue={smsTemplateValue("staffCustomerAssigned", settings?.smsStaffCustomerAssignedTemplate)} />
+        <SmsTemplateEditor templateKey="staffLogin" initialValue={smsTemplateValue("staffLogin", settings?.smsStaffLoginTemplate)} />
       </div>
       <div className="flex flex-wrap gap-3">
         <PlainSubmitButton pendingLabel="Saving" className="rounded bg-green-800 px-4 py-2 font-medium text-white">Save message templates</PlainSubmitButton>
@@ -77,6 +78,7 @@ export default async function SmsPage() {
           ["Weekly staff performance", "A staff deposit dated in the current or just-ended week queues that staff member's SMS for Monday at 08:00 Ghana time", "The message uses Weekly Recorded and active-account rank for the backdated week, plus the target for the following week. Late deposits for the just-ended week are sent after recording if Monday 08:00 has passed. The deposit amount only triggers sending."],
           ["Customer staff reassignment", "An administrator reassigns a customer to a different staff member", "Once per actual staff change; includes the new staff member's name, code and phone number."],
           ["New customer assigned to staff", "A customer is assigned or reassigned to a staff member", "Once per actual assignment; sends the new staff member the customer's name, GLV ID and primary phone number."],
+          ["Staff login link", "A staff login is created or an administrator requests a resend from the staff profile", "One SMS per create or explicit resend; includes the sign-in link and staff email, not the temporary password."],
         ].map(row => <tr key={row[0]} className="border-t">{row.map(cell => <td key={cell} className="p-2">{cell}</td>)}</tr>)}</tbody>
       </table></div>
     </section>

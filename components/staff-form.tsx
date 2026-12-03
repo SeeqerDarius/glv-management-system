@@ -49,6 +49,11 @@ export function StaffForm() {
             Share this password with the staff member now. It will not be shown
             again, and they must change it on first login.
           </p>
+          <p className="mt-2 text-lime-800">
+            {state.credentials.loginLinkSmsQueued
+              ? "The sign-in link SMS was queued. Check Settings > SMS for provider status; queueing does not confirm delivery."
+              : "No sign-in link SMS was queued. Enable SMS and add a valid staff phone number, then resend it from the staff profile."}
+          </p>
         </div>
       ) : null}
 

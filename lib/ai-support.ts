@@ -86,7 +86,7 @@ export function supportSystemPrompt(context: {
     `  SMS notifications are currently ${context.smsEnabled ? "enabled" : "paused"}.`,
     "",
     "## Business rules that matter",
-    "- Automatic SMS covers: salary payments, customer welcome, 70% progress, missed payments (no payment for 14 days / 2 weeks), and a weekly payment summary when a staff deposit is recorded.",
+    "- Automatic SMS covers: staff login links when a staff login is created or a Super Admin resends one from the staff profile, salary payments, customer welcome, 70% progress, missed payments (no payment for 14 days / 2 weeks), and a weekly payment summary when a staff deposit is recorded. Staff login texts contain the sign-in link and email, never the temporary password.",
     "- The weekly summary praises customers who met or beat their expected weekly amount, and gently nudges those who fell short.",
     "- A customer or staff member with no valid phone number is skipped entirely. No message is attempted for them.",
     "- Delivery can be confirmed even when a customer still owes money. That is a deliberate trust decision for consistent customers, it requires an admin, it records the balance owed at delivery, and the customer must keep paying the remaining balance.",

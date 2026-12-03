@@ -19,11 +19,14 @@ import { auth } from "@/lib/auth";
 import { permissionLabels } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { isSuperAdminRole } from "@/lib/roles";
+import { resendStaffLoginSms } from "@/actions/staff";
+import { PlainSubmitButton } from "@/components/ui/plain-submit-button";
 
 type StaffDetailsPageProps = {
   params: Promise<{
     id: string;
   }>;
+  searchParams?: Promise<{ sms?: string }>;
 };
 
 function formatDate(date: Date) {
@@ -44,10 +47,21 @@ function formatDateTime(date: Date) {
   }).format(date);
 }
 
+const staffSmsNotices: Record<string, string> = {
+  queued: "The sign-in link SMS was queued. Check Settings > SMS for provider status; queued does not confirm delivery.",
+  paused: "SMS notifications are paused. Enable them in Settings > SMS, then resend the link.",
+  "missing-phone": "Add a valid Ghana phone number to this staff profile before sending the link.",
+  "login-unavailable": "This staff login is inactive or unavailable, so no sign-in link was sent.",
+  "staff-not-found": "The staff profile could not be found.",
+  "not-queued": "The SMS could not be queued. Check the staff phone and SMS settings.",
+};
+
 export default async function StaffDetailsPage({
   params,
+  searchParams,
 }: StaffDetailsPageProps) {
   const { id } = await params;
+  const smsNotice = searchParams ? (await searchParams).sms : undefined;
   const session = await auth();
 
   const canManageStaff = isSuperAdminRole(session?.user?.role);
@@ -267,6 +281,34 @@ export default async function StaffDetailsPage({
           </dl>
         </div>
       </section>
+
+      {canManageStaff ? (
+        <section className="rounded-lg border bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-semibold text-gray-950">Staff sign-in link</h2>
+              <p className="mt-1 text-sm text-gray-600">
+                Text the sign-in link to this staff member&apos;s phone. Their temporary password must be shared separately.
+              </p>
+            </div>
+            {staff.user ? (
+              <form action={resendStaffLoginSms}>
+                <input type="hidden" name="id" value={staff.id} />
+                <PlainSubmitButton pendingLabel="Queueing SMS" className="rounded-md bg-green-800 px-4 py-2 text-sm font-medium text-white">
+                  Resend link by SMS
+                </PlainSubmitButton>
+              </form>
+            ) : (
+              <p className="text-sm text-amber-800">This staff profile has no login account.</p>
+            )}
+          </div>
+          {smsNotice ? (
+            <p role={smsNotice === "queued" ? "status" : "alert"} className={`mt-4 rounded-md border p-3 text-sm ${smsNotice === "queued" ? "border-green-200 bg-green-50 text-green-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+                {staffSmsNotices[smsNotice] ?? "Unable to send the sign-in link SMS."}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {canManageStaff ? (
       <section className="rounded-lg border bg-white">

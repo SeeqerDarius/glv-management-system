@@ -16,6 +16,7 @@ const money = (value: number, currency = "GHS") => `${currency} ${value.toFixed(
 export const CUSTOMER_CUSTOM_MESSAGE_TYPE = "CUSTOMER_CUSTOM_MESSAGE";
 export const CUSTOMER_STAFF_REASSIGNED_TYPE = "CUSTOMER_STAFF_REASSIGNED";
 export const STAFF_CUSTOMER_ASSIGNED_TYPE = "STAFF_CUSTOMER_ASSIGNED";
+export const STAFF_LOGIN_LINK_TYPE = "STAFF_LOGIN_LINK";
 
 const NO_RECIPIENT_REASON = "No usable phone number on the record. Nothing was sent.";
 
@@ -220,6 +221,59 @@ export async function queueStaffCustomerAssignedSms(
       entity: "Customer",
       entityId: customer.id,
       newValue: JSON.stringify({ notificationId: message.id, staffId: staff.id, recipient }),
+    } });
+  }
+  return message?.id ?? null;
+}
+
+function staffLoginUrl() {
+  const configuredBase = process.env.NEXT_PUBLIC_APP_URL || "https://glv-management-system.vercel.app";
+  return new URL("/login", configuredBase).toString();
+}
+
+/** Queue the already-created staff member's sign-in link. Never includes a password. */
+export async function queueStaffLoginLinkSms(
+  tx: Client,
+  input: { staffId: string; userId: string },
+) {
+  const [staff, settings] = await Promise.all([
+    tx.staff.findUnique({
+      where: { id: input.staffId },
+      select: { id: true, fullName: true, email: true, phone: true, active: true, user: { select: { id: true } } },
+    }),
+    tx.setting.findFirst({ select: { smsNotificationsEnabled: true, smsStaffLoginTemplate: true } }),
+  ]);
+  if (!staff || !staff.active || !staff.user || !settings?.smsNotificationsEnabled) return null;
+  const recipient = normalizeSmsPhone(staff.phone);
+  if (!recipient) return null;
+  const body = renderSmsTemplate("staffLogin", settings.smsStaffLoginTemplate, {
+    staffName: staff.fullName,
+    staffEmail: staff.email,
+    signInUrl: staffLoginUrl(),
+  });
+  const dedupeKey = `${STAFF_LOGIN_LINK_TYPE}:${staff.id}:${randomUUID()}`;
+  const created = await tx.smsNotification.createMany({
+    data: [{
+      type: STAFF_LOGIN_LINK_TYPE,
+      sourceId: staff.id,
+      dedupeKey,
+      recipient,
+      body: appendSmsSupportFooter(body),
+      status: "PENDING",
+      scheduledAt: new Date(),
+      lastError: null,
+    }],
+    skipDuplicates: true,
+  });
+  if (!created.count) return null;
+  const message = await tx.smsNotification.findUnique({ where: { dedupeKey }, select: { id: true } });
+  if (message) {
+    await tx.auditLog.create({ data: {
+      userId: input.userId,
+      action: "QUEUE_STAFF_LOGIN_LINK_SMS",
+      entity: "Staff",
+      entityId: staff.id,
+      newValue: JSON.stringify({ notificationId: message.id, recipient }),
     } });
   }
   return message?.id ?? null;
@@ -543,6 +597,13 @@ async function currentRecipient(message: { type: string; sourceId: string; dedup
       ? await prisma.staff.findUnique({ where: { id: assignedStaffId }, select: { phone: true, active: true } })
       : null;
     return customer?.staffId === assignedStaffId && staff?.active ? { phone: staff.phone } : null;
+  }
+  if (message.type === STAFF_LOGIN_LINK_TYPE) {
+    const staff = await prisma.staff.findUnique({
+      where: { id: message.sourceId },
+      select: { phone: true, active: true, user: { select: { id: true } } },
+    });
+    return staff?.active && staff.user ? { phone: staff.phone } : null;
   }
   const account = await prisma.customerAccount.findUnique({ where: { id: message.sourceId }, include: accountInclude });
   if (!account || ["CLOSED", "CANCELLED", "ARCHIVED", "SUSPENDED"].includes(account.status)) return null;

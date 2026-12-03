@@ -73,6 +73,19 @@ test("staff assignment template includes the customer's name, GLV ID and primary
   assert.match(rendered, /0541112233/);
   assert.throws(() => validateSmsTemplate("staffCustomerAssigned", "Hello {{staffPhone}}"), /not available/);
 });
+
+test("staff login template includes the sign-in URL and email without exposing a password", () => {
+  const rendered = renderSmsTemplate("staffLogin", null, {
+    staffName: "Ellen",
+    staffEmail: "ellen@example.com",
+    signInUrl: "https://glv-management-system.vercel.app/login",
+  });
+  assert.match(rendered, /Sign in at https:\/\/glv-management-system\.vercel\.app\/login/);
+  assert.match(rendered, /using ellen@example\.com/);
+  assert.match(rendered, /temporary password provided by your administrator/);
+  assert.doesNotMatch(rendered, /{{.*}}/);
+  assert.throws(() => validateSmsTemplate("staffLogin", "Use {{temporaryPassword}}"), /not available/);
+});
 test("missed-payment template supports the assigned staff first name", () => {
   assert.equal(
     renderSmsTemplate("missedWeek", "Hello {{customerName}}, contact {{staffName}}.", { customerName: "Kwame", staffName: "Ama" }),

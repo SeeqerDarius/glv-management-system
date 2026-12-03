@@ -3,6 +3,7 @@
 import { UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { put } from "@vercel/blob";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -13,6 +14,8 @@ import { verifyAdminDeleteConfirmation } from "@/lib/admin-delete";
 import { parsePermissions } from "@/lib/permissions";
 import { getSettings } from "@/lib/settings";
 import { getMonthStart } from "@/lib/salary-history";
+import { dispatchDueSms, queueStaffLoginLinkSms } from "@/lib/sms-notifications";
+import { normalizeSmsPhone } from "@/lib/sms-rules";
 
 export type StaffFormState = {
   errors?: {
@@ -27,6 +30,7 @@ export type StaffFormState = {
     email: string;
     code: string;
     temporaryPassword: string;
+    loginLinkSmsQueued: boolean;
   };
 };
 
@@ -296,6 +300,7 @@ export async function createStaff(
     };
   }
 
+  let staffLoginSmsId: string | null = null;
   try {
     await prisma.$transaction(async (tx) => {
       const createdStaff = await tx.staff.create({
@@ -346,6 +351,11 @@ export async function createStaff(
           }),
         },
       });
+
+      staffLoginSmsId = await queueStaffLoginLinkSms(tx, {
+        staffId: createdStaff.id,
+        userId: user.id,
+      });
     });
   } catch {
     return {
@@ -357,6 +367,10 @@ export async function createStaff(
 
   revalidatePath("/staff");
   revalidatePath("/profile");
+  if (staffLoginSmsId) {
+    after(() => dispatchDueSms(1, undefined, undefined, [staffLoginSmsId!])
+      .catch(() => console.error("Staff login SMS dispatch failed; inspect the SMS queue.")));
+  }
 
   return {
     credentials: {
@@ -364,8 +378,35 @@ export async function createStaff(
       email,
       code,
       temporaryPassword,
+      loginLinkSmsQueued: Boolean(staffLoginSmsId),
     },
   };
+}
+
+export async function resendStaffLoginSms(formData: FormData): Promise<void> {
+  const user = await requireStaffManager();
+  const id = cleanInput(formData.get("id"));
+  const destination = `/staff/${encodeURIComponent(id)}`;
+  const staff = await prisma.staff.findUnique({
+    where: { id },
+    select: { id: true, phone: true, active: true, user: { select: { id: true } } },
+  });
+  if (!staff) redirect(`${destination}?sms=staff-not-found`);
+  if (!staff.user || !staff.active) redirect(`${destination}?sms=login-unavailable`);
+  const settings = await prisma.setting.findFirst({ select: { smsNotificationsEnabled: true } });
+  if (!settings?.smsNotificationsEnabled) redirect(`${destination}?sms=paused`);
+  if (!normalizeSmsPhone(staff.phone)) redirect(`${destination}?sms=missing-phone`);
+
+  const notificationId = await prisma.$transaction((tx) => queueStaffLoginLinkSms(tx, {
+    staffId: staff.id,
+    userId: user.id,
+  }));
+  if (!notificationId) redirect(`${destination}?sms=not-queued`);
+
+  revalidatePath("/settings/sms");
+  after(() => dispatchDueSms(1, undefined, undefined, [notificationId])
+    .catch(() => console.error("Staff login SMS resend failed; inspect the SMS queue.")));
+  redirect(`${destination}?sms=queued`);
 }
 
 export async function updateStaff(formData: FormData): Promise<void> {
