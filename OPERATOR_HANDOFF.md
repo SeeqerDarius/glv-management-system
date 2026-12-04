@@ -292,6 +292,17 @@ The first-login/password-reset loop was previously fixed. Do not regress it.
   WhatsApp, then SMS, then email. If no email or phone exists, no outbound
   message is queued; staff show the receipt/tracking record and explain terms
   verbally.
+- Every account detail page has an authenticated **Download statement PDF** action.
+  It renders the current account snapshot and ledger for users already allowed to
+  view that account; staff downloads stay scoped to their assigned customers.
+  Administrators may explicitly choose **Send statement by SMS**. That action
+  snapshots the balance and payment history in `CustomerDocument`, creates a
+  private downloadable PDF link, queues `CUSTOMER_ACCOUNT_STATEMENT`, and writes
+  an audit entry. Viewing or downloading never sends a message. Sending requires
+  SMS enabled, a configured BMS provider, and a valid primary phone. The snapshot
+  survives account deletion because it is not linked by account FK, but customer
+  deletion still removes it. Provider acceptance is not handset delivery; check
+  Settings > SMS history and BMS campaign history.
 
 ## AI Support Configuration
 

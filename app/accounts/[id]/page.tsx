@@ -25,6 +25,7 @@ import {
 } from "@/actions/accounts";
 import { generateCustomerDocument } from "@/actions/customer-documents";
 import { AccountDaysProgress } from "@/components/account-days-progress";
+import { AccountStatementActions } from "@/components/account-statement-actions";
 import { AccountProductCorrectionForm } from "@/components/account-product-correction-form";
 import { CustomerCreditRefundForm } from "@/components/customer-credit-refund-form";
 import { Badge } from "@/components/ui/badge";
@@ -79,7 +80,7 @@ export default async function AccountDetailsPage({
   searchParams,
 }: AccountDetailsPageProps) {
   const { id } = await params;
-  const { created, error, warning, refunded, updated, undone, undoError } =
+  const { created, error, warning, refunded, updated, undone, undoError, statement } =
     await searchParams;
   const session = await auth();
   const isStaff = session?.user?.role === UserRole.STAFF;
@@ -244,6 +245,7 @@ export default async function AccountDetailsPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-0.5">
+          <AccountStatementActions accountId={account.id} canSendSms={isAdmin} />
           {isAdmin ? (
             <ConfirmDeleteForm
               action={deleteAccount}
@@ -287,6 +289,21 @@ export default async function AccountDetailsPage({
           ) : null}
         </div>
       </div>
+
+      {statement ? (
+        <div role="status" className={`rounded-md border p-3 text-sm ${
+          statement === "queued"
+            ? "border-lime-200 bg-lime-50 text-lime-900"
+            : "border-amber-200 bg-amber-50 text-amber-900"
+        }`}>
+          {statement === "queued" ? "Statement SMS queued for delivery. Check SMS history for its provider status." : null}
+          {statement === "paused" ? "SMS is currently paused in Settings, so the statement was not sent." : null}
+          {statement === "provider" ? "SMS provider is not configured, so the statement was not sent." : null}
+          {statement === "phone" ? "This customer does not have a valid primary phone number for SMS." : null}
+          {statement === "duplicate" ? "This statement request was already submitted." : null}
+          {statement === "invalid" ? "The statement request could not be validated." : null}
+        </div>
+      ) : null}
 
       {created === "account" ? (
         <div className="flex flex-col gap-3 rounded-lg border border-lime-200 bg-lime-50 p-4 text-sm text-lime-950 sm:flex-row sm:items-center sm:justify-between">
