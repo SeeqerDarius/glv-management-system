@@ -15,6 +15,7 @@ type Client = Prisma.TransactionClient;
 const money = (value: number, currency = "GHS") => `${currency} ${value.toFixed(2)}`;
 export const CUSTOMER_CUSTOM_MESSAGE_TYPE = "CUSTOMER_CUSTOM_MESSAGE";
 export const CUSTOMER_ACCOUNT_STATEMENT_TYPE = "CUSTOMER_ACCOUNT_STATEMENT";
+export const CUSTOMER_ACCOUNT_BALANCE_SUMMARY_TYPE = "CUSTOMER_ACCOUNT_BALANCE_SUMMARY";
 export const CUSTOMER_STAFF_REASSIGNED_TYPE = "CUSTOMER_STAFF_REASSIGNED";
 export const STAFF_CUSTOMER_ASSIGNED_TYPE = "STAFF_CUSTOMER_ASSIGNED";
 export const STAFF_LOGIN_LINK_TYPE = "STAFF_LOGIN_LINK";
@@ -580,7 +581,7 @@ async function currentRecipient(message: { type: string; sourceId: string; dedup
     });
     return customer ? { phone: customer.phone } : null;
   }
-  if (message.type === CUSTOMER_ACCOUNT_STATEMENT_TYPE) {
+  if (message.type === CUSTOMER_ACCOUNT_STATEMENT_TYPE || message.type === CUSTOMER_ACCOUNT_BALANCE_SUMMARY_TYPE) {
     const customer = await prisma.customer.findUnique({
       where: { id: message.sourceId },
       select: { phone: true },

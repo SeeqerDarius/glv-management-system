@@ -7,10 +7,10 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isAdminRole } from "@/lib/roles";
 import { smsProviderConfigured } from "@/lib/sms-provider";
-import { CUSTOMER_ACCOUNT_STATEMENT_TYPE, dispatchDueSms } from "@/lib/sms-notifications";
+import { CUSTOMER_ACCOUNT_BALANCE_SUMMARY_TYPE, CUSTOMER_ACCOUNT_STATEMENT_TYPE, dispatchDueSms } from "@/lib/sms-notifications";
 import { normalizeSmsPhone } from "@/lib/sms-rules";
 import { appendSmsSupportFooter } from "@/lib/sms-message";
-import { accountStatementLines } from "@/lib/account-statement";
+import { accountBalanceSummarySmsText, accountStatementFingerprint, accountStatementLines, statementMoney } from "@/lib/account-statement";
 
 function clean(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -23,8 +23,14 @@ export async function sendAccountStatementSms(formData: FormData) {
 
   const accountId = clean(formData.get("accountId"));
   const idempotencyKey = clean(formData.get("idempotencyKey"));
+  const previewFingerprint = clean(formData.get("previewFingerprint"));
+  const previewDateValue = clean(formData.get("previewDate"));
+  const mode = clean(formData.get("sendMode"));
   const returnTo = `/accounts/${encodeURIComponent(accountId)}`;
-  if (!accountId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+  const previewDate = new Date(previewDateValue);
+  if (!accountId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey) ||
+      !/^[0-9a-f]{64}$/i.test(previewFingerprint) || Number.isNaN(previewDate.getTime()) ||
+      !["statement", "balance"].includes(mode)) {
     redirect(`${returnTo}?statement=invalid`);
   }
   if (!smsProviderConfigured()) redirect(`${returnTo}?statement=provider`);
@@ -40,44 +46,51 @@ export async function sendAccountStatementSms(formData: FormData) {
       customer: { select: { id: true, fullName: true, phone: true, customerId: true } },
       product: { select: { name: true } },
       payments: {
-        orderBy: [{ paymentDate: "asc" }, { createdAt: "asc" }],
+        orderBy: [{ paymentDate: "asc" }, { receiptNo: "asc" }],
         select: { paymentDate: true, receiptNo: true, amount: true, method: true },
       },
     },
   });
   if (!source) redirect("/accounts");
+  const currency = settings.defaultCurrency || "GHS";
+  if (accountStatementFingerprint(source, currency) !== previewFingerprint) {
+    redirect(`${returnTo}?statement=changed`);
+  }
   const recipient = normalizeSmsPhone(source.customer.phone);
   if (!recipient) redirect(`${returnTo}?statement=phone`);
 
-  const dedupeKey = `${CUSTOMER_ACCOUNT_STATEMENT_TYPE}:${accountId}:${idempotencyKey}`;
+  const notificationType = mode === "balance" ? CUSTOMER_ACCOUNT_BALANCE_SUMMARY_TYPE : CUSTOMER_ACCOUNT_STATEMENT_TYPE;
+  const dedupeKey = `${notificationType}:${accountId}:${idempotencyKey}`;
   const duplicate = await prisma.smsNotification.findUnique({ where: { dedupeKey }, select: { id: true } });
   if (duplicate) redirect(`${returnTo}?statement=duplicate`);
 
   const generatedAt = new Date();
-  const lines = accountStatementLines(source, settings.defaultCurrency || "GHS", generatedAt);
-  const content = lines.join("\n");
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://glv-management-system.vercel.app";
   const result = await prisma.$transaction(async (tx) => {
-    const document = await tx.customerDocument.create({
-      data: {
-        type: "ACCOUNT_STATEMENT",
-        title: "Customer Account Statement",
-        subject: `Account statement for ${source.product.name}`,
-        content,
-        customerId: source.customer.id,
-        // Keep the point-in-time statement available if the account is later removed.
-        accountId: null,
-        createdBy: userId,
-      },
-    });
-    const url = `${appUrl}/api/customer-statements/${document.publicToken}`;
+    const document = mode === "statement"
+      ? await tx.customerDocument.create({
+          data: {
+            type: "ACCOUNT_STATEMENT",
+            title: "Customer Account Statement",
+            subject: `Account statement for ${source.product.name}`,
+            content: accountStatementLines(source, currency, previewDate).join("\n"),
+            customerId: source.customer.id,
+            // Keep the point-in-time statement available if the account is later removed.
+            accountId: null,
+            createdBy: userId,
+          },
+          select: { id: true, publicToken: true },
+        })
+      : null;
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://glv-management-system.vercel.app";
+    const statementUrl = document ? `${appUrl}/api/customer-statements/${document.publicToken}` : null;
     const firstName = source.customer.fullName.trim().split(/\s+/)[0] || "Customer";
-    const body = appendSmsSupportFooter(
-      `Hello ${firstName}, your ${source.product.name} account statement is ready. Current balance: ${settings.defaultCurrency || "GHS"} ${source.balance.toFixed(2)}. Download it here: ${url}`,
-    );
+    const message = mode === "balance"
+      ? accountBalanceSummarySmsText(firstName, source.product.name, source.totalPaid, source.balance, currency)
+      : `Hello ${firstName}, your ${source.product.name} account statement is ready. Current balance: ${statementMoney(source.balance, currency)}. Download it here: ${statementUrl}`;
+    const body = appendSmsSupportFooter(message);
     const notification = await tx.smsNotification.create({
       data: {
-        type: CUSTOMER_ACCOUNT_STATEMENT_TYPE,
+        type: notificationType,
         sourceId: source.customer.id,
         dedupeKey,
         recipient,
@@ -90,18 +103,18 @@ export async function sendAccountStatementSms(formData: FormData) {
     await tx.auditLog.create({
       data: {
         userId,
-        action: "QUEUE_ACCOUNT_STATEMENT_SMS",
+        action: mode === "balance" ? "QUEUE_ACCOUNT_BALANCE_SUMMARY_SMS" : "QUEUE_ACCOUNT_STATEMENT_SMS",
         entity: "CustomerAccount",
         entityId: accountId,
-        newValue: JSON.stringify({ documentId: document.id, notificationId: notification.id, customerId: source.customer.id }),
+        newValue: JSON.stringify({ documentId: document?.id ?? null, notificationId: notification.id, customerId: source.customer.id, mode }),
       },
     });
     return notification;
   });
 
-  after(() => dispatchDueSms(1, CUSTOMER_ACCOUNT_STATEMENT_TYPE, result.id)
-    .catch(() => console.error("Account statement SMS dispatch failed; inspect the SMS queue.")));
+  after(() => dispatchDueSms(1, notificationType, result.id)
+    .catch(() => console.error("Account SMS dispatch failed; inspect the SMS queue.")));
   revalidatePath(returnTo);
   revalidatePath("/settings/sms/history");
-  redirect(`${returnTo}?statement=queued`);
+  redirect(`${returnTo}?statement=queued&statementMode=${mode}`);
 }

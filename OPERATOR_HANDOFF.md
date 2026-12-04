@@ -295,11 +295,16 @@ The first-login/password-reset loop was previously fixed. Do not regress it.
 - Every account detail page has an authenticated **Download statement PDF** action.
   It renders the current account snapshot and ledger for users already allowed to
   view that account; staff downloads stay scoped to their assigned customers.
-  Administrators may explicitly choose **Send statement by SMS**. That action
-  snapshots the balance and payment history in `CustomerDocument`, creates a
-  private downloadable PDF link, queues `CUSTOMER_ACCOUNT_STATEMENT`, and writes
-  an audit entry. Viewing or downloading never sends a message. Sending requires
-  SMS enabled, a configured BMS provider, and a valid primary phone. The snapshot
+  Administrators may explicitly choose **Send statement by SMS**. The review
+  dialog previews the recipient and account totals and offers two choices: a full
+  statement PDF link with payment history, or a balance-summary SMS with paid-so-far
+  and remaining-balance amounts only, with no PDF link or payment history. Only
+  **Confirm and send** queues a message and writes an audit entry. Full statements
+  are snapshotted in `CustomerDocument` and linked by a private downloadable PDF
+  token. The action verifies the account still matches the preview; if it changed,
+  it stops and requires a refreshed review. Viewing or downloading never sends a
+  message. Sending requires SMS enabled, a configured BMS provider, and a valid
+  primary phone. The snapshot
   survives account deletion because it is not linked by account FK, but customer
   deletion still removes it. Provider acceptance is not handset delivery; check
   Settings > SMS history and BMS campaign history.

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { BackButton } from "@/components/back-button";
 import { notFound } from "next/navigation";
 import {
@@ -39,6 +40,7 @@ import { UndoNotice, UndoPanel } from "@/components/undo-panel";
 import { listUndoableActions } from "@/lib/undo";
 import { PaymentModal } from "@/components/payment-modal";
 import { formatMoney, getEffectiveAccountStatus } from "@/lib/accounts";
+import { accountStatementFingerprint } from "@/lib/account-statement";
 import {
   blocksPayments,
   canDeliverWithBalance as canDeliverWithBalanceRule,
@@ -80,7 +82,7 @@ export default async function AccountDetailsPage({
   searchParams,
 }: AccountDetailsPageProps) {
   const { id } = await params;
-  const { created, error, warning, refunded, updated, undone, undoError, statement } =
+  const { created, error, warning, refunded, updated, undone, undoError, statement, statementMode } =
     await searchParams;
   const session = await auth();
   const isStaff = session?.user?.role === UserRole.STAFF;
@@ -211,6 +213,17 @@ export default async function AccountDetailsPage({
     account.targetAmount - reactivationAmounts.nextTotalPaid,
     0
   );
+  const statementCurrency = settings.defaultCurrency || "GHS";
+  const statementPreviewDate = new Date().toISOString();
+  const statementFingerprint = accountStatementFingerprint(account, statementCurrency);
+  const statementPayments = [...account.payments]
+    .sort((a, b) => a.paymentDate.getTime() - b.paymentDate.getTime() || a.receiptNo.localeCompare(b.receiptNo))
+    .map((payment) => ({
+      paymentDate: payment.paymentDate.toISOString(),
+      receiptNo: payment.receiptNo,
+      method: payment.method,
+      amount: payment.amount,
+    }));
 
   return (
     <div className="space-y-6">
@@ -245,7 +258,28 @@ export default async function AccountDetailsPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-0.5">
-          <AccountStatementActions accountId={account.id} canSendSms={isAdmin} />
+          <AccountStatementActions
+            accountId={account.id}
+            canSendSms={isAdmin}
+            idempotencyKey={randomUUID()}
+            previewDate={statementPreviewDate}
+            previewFingerprint={statementFingerprint}
+            statement={{
+              customerName: account.customer.fullName,
+              customerId: account.customer.customerId,
+              phone: account.customer.phone || "No primary phone number",
+              productName: account.product.name,
+              accountReference: account.id,
+              status: account.status,
+              currency: statementCurrency,
+              targetAmount: account.targetAmount,
+              totalPaid: account.totalPaid,
+              balance: account.balance,
+              startDate: account.startDate.toISOString(),
+              expectedEndDate: account.expectedEndDate.toISOString(),
+              payments: statementPayments,
+            }}
+          />
           {isAdmin ? (
             <ConfirmDeleteForm
               action={deleteAccount}
@@ -296,7 +330,10 @@ export default async function AccountDetailsPage({
             ? "border-lime-200 bg-lime-50 text-lime-900"
             : "border-amber-200 bg-amber-50 text-amber-900"
         }`}>
-          {statement === "queued" ? "Statement SMS queued for delivery. Check SMS history for its provider status." : null}
+          {statement === "queued" ? statementMode === "balance"
+            ? "Balance summary SMS queued for delivery. No statement PDF or payment history was included. Check SMS history for provider status."
+            : "Statement link SMS queued for delivery. Check SMS history for provider status." : null}
+          {statement === "changed" ? "Account details changed after this preview. Review the refreshed statement and confirm again before sending." : null}
           {statement === "paused" ? "SMS is currently paused in Settings, so the statement was not sent." : null}
           {statement === "provider" ? "SMS provider is not configured, so the statement was not sent." : null}
           {statement === "phone" ? "This customer does not have a valid primary phone number for SMS." : null}

@@ -47,6 +47,7 @@ function eventLabel(type: string) {
     WEEKLY_SUMMARY: "Weekly customer summary",
     CUSTOMER_CUSTOM_MESSAGE: "Manual custom message",
     CUSTOMER_ACCOUNT_STATEMENT: "Account statement link",
+    CUSTOMER_ACCOUNT_BALANCE_SUMMARY: "Account balance summary",
     CUSTOMER_STAFF_REASSIGNED: "Staff reassignment notice to customer",
     STAFF_CUSTOMER_ASSIGNED: "New customer notice to staff",
     PAYMENT_RECEIPT: "Payment receipt",
@@ -127,7 +128,7 @@ export default async function SmsHistoryPage({ searchParams }: SmsHistoryPagePro
       prisma.smsNotification.findMany({
         where: {
           sourceId: { in: sourceIds },
-          type: { in: ["WELCOME", "PROGRESS_70", "MISSED_WEEK", "WEEKLY_SUMMARY", "CUSTOMER_CUSTOM_MESSAGE", "CUSTOMER_ACCOUNT_STATEMENT", "CUSTOMER_STAFF_REASSIGNED", "STAFF_CUSTOMER_ASSIGNED"] },
+          type: { in: ["WELCOME", "PROGRESS_70", "MISSED_WEEK", "WEEKLY_SUMMARY", "CUSTOMER_CUSTOM_MESSAGE", "CUSTOMER_ACCOUNT_STATEMENT", "CUSTOMER_ACCOUNT_BALANCE_SUMMARY", "CUSTOMER_STAFF_REASSIGNED", "STAFF_CUSTOMER_ASSIGNED"] },
           ...(hasDateFilter ? { createdAt } : {}),
           ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
         },
@@ -175,9 +176,9 @@ export default async function SmsHistoryPage({ searchParams }: SmsHistoryPagePro
         source: "Customer message",
       })),
     ].filter((message) => {
-      if (typeFilter === "manual") return message.type === "CUSTOMER_CUSTOM_MESSAGE" || message.type === "CUSTOMER_ACCOUNT_STATEMENT";
+      if (typeFilter === "manual") return message.type === "CUSTOMER_CUSTOM_MESSAGE" || message.type === "CUSTOMER_ACCOUNT_STATEMENT" || message.type === "CUSTOMER_ACCOUNT_BALANCE_SUMMARY";
       if (typeFilter === "assignment") return message.type.includes("ASSIGNED") || message.type.includes("REASSIGNED");
-      if (typeFilter === "automatic") return message.type !== "CUSTOMER_CUSTOM_MESSAGE" && message.type !== "CUSTOMER_ACCOUNT_STATEMENT";
+      if (typeFilter === "automatic") return message.type !== "CUSTOMER_CUSTOM_MESSAGE" && message.type !== "CUSTOMER_ACCOUNT_STATEMENT" && message.type !== "CUSTOMER_ACCOUNT_BALANCE_SUMMARY";
       return true;
     }).sort((a, b) => (b.sentAt ?? b.createdAt).getTime() - (a.sentAt ?? a.createdAt).getTime());
   }

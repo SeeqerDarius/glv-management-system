@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { accountStatementLines } from "../lib/account-statement";
+import { accountBalanceSummarySmsText, accountStatementFingerprint, accountStatementLines } from "../lib/account-statement";
 import { buildTextPdf } from "../lib/simple-pdf";
 
-type StatementAccount = Parameters<typeof accountStatementLines>[0];
+type StatementAccount = Parameters<typeof accountStatementFingerprint>[0];
 
 function account(payments: StatementAccount["payments"] = []): StatementAccount {
   return {
@@ -25,7 +25,7 @@ function account(payments: StatementAccount["payments"] = []): StatementAccount 
     deliveryNote: null,
     reactivatedAt: null,
     createdAt: new Date("2026-01-01T12:00:00Z"),
-    customer: { fullName: "Aba Customer", customerId: "GLV/PEP/26/006" },
+    customer: { fullName: "Aba Customer", customerId: "GLV/PEP/26/006", phone: "0551234567" },
     product: { name: "GLV Fiber Mattress" },
     payments,
   } as unknown as StatementAccount;
@@ -51,4 +51,36 @@ test("statement handles accounts with no payment history and builds a PDF", () =
   const pdf = buildTextPdf("Customer Account Statement", lines);
   assert.equal(pdf.subarray(0, 8).toString("ascii"), "%PDF-1.4");
   assert.ok(pdf.toString("ascii").includes("%%EOF"));
+});
+
+test("preview fingerprint is stable across payment ordering and changes with statement data", () => {
+  const firstPayment = {
+    paymentDate: new Date("2026-02-03T12:00:00Z"),
+    receiptNo: "GLV/RCPT/26/00123",
+    method: "Cash",
+    amount: 210,
+  };
+  const secondPayment = {
+    paymentDate: new Date("2026-02-04T12:00:00Z"),
+    receiptNo: "GLV/RCPT/26/00124",
+    method: "Mobile Money",
+    amount: 50,
+  };
+  const snapshot = account([firstPayment, secondPayment]);
+  const reversed = account([secondPayment, firstPayment]);
+  assert.equal(accountStatementFingerprint(snapshot), accountStatementFingerprint(reversed));
+  assert.notEqual(accountStatementFingerprint(snapshot), accountStatementFingerprint(account([firstPayment])));
+  const changedPhone = {
+    ...snapshot,
+    customer: { ...snapshot.customer, phone: "0559998877" },
+  };
+  assert.notEqual(accountStatementFingerprint(snapshot), accountStatementFingerprint(changedPhone));
+});
+
+test("balance summary SMS mode contains totals but no statement link or payment ledger", () => {
+  const summary = accountBalanceSummarySmsText("Aba", "GLV Fiber Mattress", 210, 1630);
+  assert.match(summary, /Aba/);
+  assert.match(summary, /Paid so far/);
+  assert.match(summary, /Remaining balance/);
+  assert.doesNotMatch(summary, /GLV\/RCPT|Payment history|https?:/);
 });

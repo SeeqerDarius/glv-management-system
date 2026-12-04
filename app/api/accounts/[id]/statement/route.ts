@@ -36,7 +36,7 @@ export async function GET(
       customer: { select: { fullName: true, customerId: true } },
       product: { select: { name: true } },
       payments: {
-        orderBy: [{ paymentDate: "asc" }, { createdAt: "asc" }],
+        orderBy: [{ paymentDate: "asc" }, { receiptNo: "asc" }],
         select: { paymentDate: true, receiptNo: true, amount: true, method: true },
       },
     },

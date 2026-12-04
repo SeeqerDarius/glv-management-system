@@ -1,9 +1,14 @@
+import { createHash } from "node:crypto";
 import type { CustomerAccount, Customer, Product, Payment } from "@prisma/client";
 
 type StatementAccount = CustomerAccount & {
   customer: Pick<Customer, "fullName" | "customerId">;
   product: Pick<Product, "name">;
   payments: Pick<Payment, "paymentDate" | "receiptNo" | "amount" | "method">[];
+};
+
+type FingerprintedStatementAccount = StatementAccount & {
+  customer: Pick<Customer, "phone">;
 };
 
 function date(value: Date) {
@@ -15,7 +20,7 @@ function date(value: Date) {
   }).format(value);
 }
 
-function money(value: number, currency: string) {
+export function statementMoney(value: number, currency: string) {
   return `${currency} ${value.toLocaleString("en-GH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -39,9 +44,9 @@ export function accountStatementLines(
     `Account status: ${account.status}`,
     "",
     "ACCOUNT SUMMARY",
-    `Agreed account total: ${money(account.targetAmount, currency)}`,
-    `Total recorded payments: ${money(account.totalPaid, currency)}`,
-    `Current balance: ${money(account.balance, currency)}`,
+    `Agreed account total: ${statementMoney(account.targetAmount, currency)}`,
+    `Total recorded payments: ${statementMoney(account.totalPaid, currency)}`,
+    `Current balance: ${statementMoney(account.balance, currency)}`,
     `Start date: ${date(account.startDate)}`,
     `Expected completion: ${date(account.expectedEndDate)}`,
     "",
@@ -49,7 +54,7 @@ export function accountStatementLines(
     "Date | Receipt | Method | Amount",
     ...(account.payments.length
       ? account.payments.map((payment) =>
-          `${date(payment.paymentDate)} | ${payment.receiptNo} | ${payment.method} | ${money(payment.amount, currency)}`,
+          `${date(payment.paymentDate)} | ${payment.receiptNo} | ${payment.method} | ${statementMoney(payment.amount, currency)}`,
         )
       : ["No payments recorded for this account."]),
     "",
@@ -57,6 +62,49 @@ export function accountStatementLines(
     "This statement reflects the account records at the date shown above.",
     "For support, contact 0549565816.",
   ];
+}
+
+export function accountBalanceSummarySmsText(
+  firstName: string,
+  productName: string,
+  totalPaid: number,
+  balance: number,
+  currency = "GHS",
+) {
+  return `Hello ${firstName}, your ${productName} account balance summary: Paid so far: ${statementMoney(totalPaid, currency)}. Remaining balance: ${statementMoney(balance, currency)}.`;
+}
+
+export function accountStatementFingerprint(
+  account: FingerprintedStatementAccount,
+  currency = "GHS",
+) {
+  const payments = [...account.payments]
+    .sort((a, b) =>
+      a.paymentDate.getTime() - b.paymentDate.getTime() ||
+      a.receiptNo.localeCompare(b.receiptNo),
+    )
+    .map((payment) => [
+      payment.paymentDate.toISOString(),
+      payment.receiptNo,
+      payment.method,
+      payment.amount,
+    ]);
+  const snapshot = [
+    account.id,
+    account.customer.fullName,
+    account.customer.customerId,
+    account.customer.phone,
+    account.product.name,
+    account.targetAmount,
+    account.totalPaid,
+    account.balance,
+    account.status,
+    account.startDate.toISOString(),
+    account.expectedEndDate.toISOString(),
+    currency,
+    payments,
+  ];
+  return createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
 }
 
 export function safeStatementFilename(accountId: string) {
