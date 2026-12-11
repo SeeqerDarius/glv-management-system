@@ -172,6 +172,11 @@ The first-login/password-reset loop was previously fixed. Do not regress it.
   customer PDF/Excel exports. Migration `20261203120000_add_customer_alternative_phone`
   adds the nullable `Customer.alternativePhone` column without changing existing
   phone values or SMS recipients.
+- Customer creation warns on possible matches by primary phone or matching/partial
+  name. A matching normalized primary phone plus exact name is treated as an exact
+  duplicate and blocked even if the form is resubmitted with the override flag;
+  the user is told to contact an administrator. A possible match on only one field
+  still offers Add Anyway. The check does not merge records.
 - Reports has a selectable monthly staff performance report and PDF/Excel
   exports. It compares recorded monthly deposits with expected daily collections
   for every assigned unpaid account except Cancelled and Closed over eligible
@@ -307,7 +312,7 @@ The first-login/password-reset loop was previously fixed. Do not regress it.
   primary phone. The snapshot
   survives account deletion because it is not linked by account FK, but customer
   deletion still removes it. Provider acceptance is not handset delivery; check
-  Settings > SMS history and BMS campaign history.
+  Settings > SMS history and BMS campaign history. Super administrators can edit the full statement and balance-summary SMS wording under Settings > SMS. The statement template supports `customerName`, `productName`, `balance`, and `statementUrl`; the balance summary supports `customerName`, `productName`, `paidAmount`, and `balance`, without a document link or payment history. Changes apply only to messages queued after saving.
 
 ## AI Support Configuration
 
@@ -420,6 +425,7 @@ The following migrations are applied to production:
 || `20261203120000_add_customer_alternative_phone` | Applied 2026-12-03 | Adds nullable `Customer.alternativePhone`; production column and Prisma ledger checksum verified. Existing primary phone values and SMS recipients are unchanged. Checksum: `5c935b199ae69c1339a9ec04994e80151689e2f41e86f01470ee6be7297e78c9`. |
 || `20261203130000_sms_staff_customer_assignment_template` | Applied 2026-12-03 | Adds the editable template for SMS alerts to newly assigned staff members. SHA-256: `f7f6415fad859268d9b1033fc8eb86f6d623bc77a9f0c882fddd293f82eca952`. |
 || `20261203140000_staff_login_link_sms_template` | Applied 2026-12-03 | Adds the editable SMS template for staff login links. SHA-256: `70df8935c195dfc27cdda5f9c5a3af64971cc045b5029532bbd4bb6b0702faa0`. |
+|| `20261204110000_editable_account_statement_sms_templates` | Applied 2026-12-11 | Adds nullable SMS template fields for full account statements and balance summaries. SHA-256: `b05341f0364d2d88c3ca23d6bd5e9f6821c589ce8073122f9bc74b57274fbf21`. Applied through Supabase and registered in `_prisma_migrations`; both production columns were verified. |
 
 All previous migrations are applied to the production Supabase project (`pgwpiujoghimdtjkzaed`), most recently:
 
@@ -639,16 +645,16 @@ Support to answer. Without it the chat returns the "not configured yet" message.
 - Verification: `npx tsx --test scripts/*.test.ts`, `npx tsc --noEmit`, `npm run lint`,
   `npm run build`. Run `npm run db:deploy` separately before releasing schema changes.
   Production migration, authenticated UI and real SMS delivery remain separate gates.
-- Super administrators can edit ten templates on Settings > SMS: Salary payment,
+- Super administrators can edit twelve templates on Settings > SMS: Salary payment,
   Customer welcome, 70% progress, Missed payment, Weekly summary - target met, and
-  Weekly summary - below target, Weekly staff performance, Customer staff reassignment, New customer assigned to staff, and Staff login link. The below-target message is stored in
+  Weekly summary - below target, Weekly staff performance, Customer staff reassignment, New customer assigned to staff, Staff login link, Customer account statement, and Account balance summary. The below-target message is stored in
   `Setting.smsWeeklySummaryShortTemplate` (migration
   `20260917090000_sms_weekly_summary_short_template`) and is the only template that
   offers `{{shortfallAmount}}`; the two customer weekly templates offer `{{expectedAmount}}`. Each editor lists only the
   placeholders valid for that message and shows a sample preview. Templates cannot
   be empty, exceed 612 characters, or contain an unavailable/incomplete placeholder.
   Saving affects newly queued notifications only; an existing queue row keeps its
-  reviewed message snapshot. Reset all restores GLV's ten defaults. The Customer staff reassignment template accepts `{{customerName}}`, `{{staffName}}`, `{{staffCode}}`, and `{{staffPhone}}`; it is used for single and bulk staff changes. New customer assigned to staff accepts `{{customerName}}`, `{{customerId}}`, and `{{customerPhone}}`, and sends the newly assigned staff member an alert for actual single and bulk assignment changes. The Staff login link template accepts `{{staffName}}`, `{{staffEmail}}`, and `{{signInUrl}}`; it is queued when a staff login is created and can be resent by a Super Admin from the staff profile. It links to the existing account's sign-in page, never sends the temporary password, and requires administrators to share that password separately. The sign-up page is an application form, so the SMS directs already-created staff to sign in. Staff without a valid phone, an active login, or enabled SMS are skipped. The sign-in link uses `NEXT_PUBLIC_APP_URL` when set, otherwise the production GLV URL. Salary messages
+  reviewed message snapshot. Reset all restores GLV's twelve defaults. The Customer staff reassignment template accepts `{{customerName}}`, `{{staffName}}`, `{{staffCode}}`, and `{{staffPhone}}`; it is used for single and bulk staff changes. New customer assigned to staff accepts `{{customerName}}`, `{{customerId}}`, and `{{customerPhone}}`, and sends the newly assigned staff member an alert for actual single and bulk assignment changes. The Staff login link template accepts `{{staffName}}`, `{{staffEmail}}`, and `{{signInUrl}}`; it is queued when a staff login is created and can be resent by a Super Admin from the staff profile. It links to the existing account's sign-in page, never sends the temporary password, and requires administrators to share that password separately. The sign-up page is an application form, so the SMS directs already-created staff to sign in. Staff without a valid phone, an active login, or enabled SMS are skipped. The sign-in link uses `NEXT_PUBLIC_APP_URL` when set, otherwise the production GLV URL. Salary messages
   resolve only to the staff member on that salary payment, weekly staff performance
   resolves to the staff member on the report, and customer templates resolve only
   to the customer on the qualifying account. A missing or invalid phone number

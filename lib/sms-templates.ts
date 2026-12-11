@@ -1,4 +1,4 @@
-export const SMS_TEMPLATE_KEYS = ["salary", "welcome", "progress70", "missedWeek", "weeklySummary", "weeklySummaryShort", "weeklyStaffPerformance", "staffReassignment", "staffCustomerAssigned", "staffLogin"] as const;
+export const SMS_TEMPLATE_KEYS = ["salary", "welcome", "progress70", "missedWeek", "weeklySummary", "weeklySummaryShort", "weeklyStaffPerformance", "staffReassignment", "staffCustomerAssigned", "staffLogin", "accountStatement", "accountBalanceSummary"] as const;
 export type SmsTemplateKey = (typeof SMS_TEMPLATE_KEYS)[number];
 
 export const SMS_TEMPLATE_DEFINITIONS: Record<SmsTemplateKey, {
@@ -77,6 +77,20 @@ export const SMS_TEMPLATE_DEFINITIONS: Record<SmsTemplateKey, {
     defaultTemplate: "GLV: Hello {{staffName}}, your staff login is ready. Sign in at {{signInUrl}} using {{staffEmail}} and the temporary password provided by your administrator. You will be asked to change it after signing in.",
     placeholders: ["staffName", "staffEmail", "signInUrl"],
     previewValues: { staffName: "Ellen", staffEmail: "ellen@example.com", signInUrl: "https://glv-management-system.vercel.app/login" },
+  },
+  accountStatement: {
+    label: "Customer account statement",
+    description: "Sent only when an administrator confirms sending a point-in-time statement PDF.",
+    defaultTemplate: "Hello {{customerName}}, your {{productName}} account statement is ready. Current balance: {{balance}}. View or download it here: {{statementUrl}}",
+    placeholders: ["customerName", "productName", "balance", "statementUrl"],
+    previewValues: { customerName: "Aba", productName: "GLV Fiber Mattress", balance: "GHS 1,630.00", statementUrl: "https://glv-management-system.vercel.app/api/customer-statements/example" },
+  },
+  accountBalanceSummary: {
+    label: "Account balance summary",
+    description: "Sent only when an administrator confirms a balance-only SMS. It does not include payment history or a statement link.",
+    defaultTemplate: "Hello {{customerName}}, your {{productName}} account balance summary: Paid so far: {{paidAmount}}. Remaining balance: {{balance}}.",
+    placeholders: ["customerName", "productName", "paidAmount", "balance"],
+    previewValues: { customerName: "Aba", productName: "GLV Fiber Mattress", paidAmount: "GHS 210.00", balance: "GHS 1,630.00" },
   },
 };
 

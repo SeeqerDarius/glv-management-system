@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { accountBalanceSummarySmsText, accountStatementFingerprint, accountStatementLines } from "../lib/account-statement";
 import { buildTextPdf } from "../lib/simple-pdf";
+import { renderSmsTemplate } from "../lib/sms-templates";
 
 type StatementAccount = Parameters<typeof accountStatementFingerprint>[0];
 
@@ -83,4 +84,17 @@ test("balance summary SMS mode contains totals but no statement link or payment 
   assert.match(summary, /Paid so far/);
   assert.match(summary, /Remaining balance/);
   assert.doesNotMatch(summary, /GLV\/RCPT|Payment history|https?:/);
+});
+
+test("account SMS templates use saved wording and only their allowed account values", () => {
+  const summary = renderSmsTemplate("accountBalanceSummary", "Hi {{customerName}}: {{paidAmount}} paid, {{balance}} due on {{productName}}", {
+    customerName: "Aba", productName: "Mattress", paidAmount: "GHS 210.00", balance: "GHS 1,630.00",
+  });
+  assert.equal(summary, "Hi Aba: GHS 210.00 paid, GHS 1,630.00 due on Mattress");
+  assert.doesNotMatch(summary, /history|https?:/i);
+  const statement = renderSmsTemplate("accountStatement", null, {
+    customerName: "Aba", productName: "Mattress", balance: "GHS 1,630.00", statementUrl: "https://example.com/statement",
+  });
+  assert.match(statement, /https:\/\/example\.com\/statement/);
+  assert.throws(() => renderSmsTemplate("accountBalanceSummary", "{{statementUrl}}", {}), /not available/);
 });

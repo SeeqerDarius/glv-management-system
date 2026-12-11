@@ -77,12 +77,12 @@ export function CustomerForm({ action, staff, products, existingCustomers, canAs
       ) : null}
 
       {state.duplicateWarning ? (
-        <div className="flex gap-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+        <div className={`flex gap-3 rounded-md border p-4 text-sm ${state.duplicateBlocked ? "border-red-300 bg-red-50 text-red-950" : "border-amber-300 bg-amber-50 text-amber-950"}`}>
           <AlertTriangle className="mt-0.5 size-5 shrink-0" />
-          <div><p className="font-semibold">Possible duplicate found</p><p className="mt-1">{state.duplicateWarning}</p></div>
+          <div><p className="font-semibold">{state.duplicateBlocked ? "Exact duplicate blocked" : "Possible duplicate found"}</p><p className="mt-1">{state.duplicateWarning}</p></div>
         </div>
       ) : null}
-      {state.duplicateWarning ? <input type="hidden" name="confirmDuplicate" value="true" /> : null}
+      {state.duplicateWarning && !state.duplicateBlocked ? <input type="hidden" name="confirmDuplicate" value="true" /> : null}
 
       <label className="block space-y-1">
         <span className="text-sm font-medium text-gray-700">Full Name</span>
@@ -286,7 +286,7 @@ export function CustomerForm({ action, staff, products, existingCustomers, canAs
         ) : null}
       </div>
 
-      <div className="flex flex-wrap gap-3"><Button type="submit" disabled={pending}>{pending ? <GlvLoading compact label="Saving" /> : state.duplicateWarning ? "Add Anyway" : submitLabel}</Button><Button asChild type="button" variant="outline"><Link href="/customers">Cancel</Link></Button></div>
+      <div className="flex flex-wrap gap-3"><Button type="submit" disabled={pending || Boolean(state.duplicateBlocked)}>{pending ? <GlvLoading compact label="Saving" /> : state.duplicateBlocked ? "Contact Administrator" : state.duplicateWarning ? "Add Anyway" : submitLabel}</Button><Button asChild type="button" variant="outline"><Link href="/customers">Cancel</Link></Button></div>
     </form>
   );
 }

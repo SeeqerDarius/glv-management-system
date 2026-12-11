@@ -25,6 +25,7 @@ import { hasPermission, isAdminRole } from "@/lib/roles";
 import { verifyAdminDeleteConfirmation } from "@/lib/admin-delete";
 import { getSettings } from "@/lib/settings";
 import { isFutureDate } from "@/lib/date-rules";
+import { isExactCustomerDuplicate } from "@/lib/customer-duplicates";
 import { createAccountDocument } from "@/lib/customer-documents";
 import { LEGAL_TEMPLATE_KEYS } from "@/lib/legal-templates";
 import {
@@ -45,6 +46,7 @@ export type CustomerFormState = {
     form?: string;
   };
   duplicateWarning?: string;
+  duplicateBlocked?: boolean;
 };
 
 async function requireUser() {
@@ -248,6 +250,27 @@ export async function createCustomer(
       | { fullName: { contains: string; mode: "insensitive" } } =>
       condition !== null
   );
+
+  if (phone) {
+    const exactNameMatches = await prisma.customer.findMany({
+      where: {
+        OR: [
+          { fullName: { equals: fullName, mode: "insensitive" } },
+          { phone },
+        ],
+      },
+      select: { fullName: true, customerId: true, phone: true },
+    });
+    const exactDuplicate = exactNameMatches.find(
+      (customer) => isExactCustomerDuplicate(customer, fullName, phone),
+    );
+    if (exactDuplicate) {
+      return {
+        duplicateBlocked: true,
+        duplicateWarning: `${exactDuplicate.fullName} (${exactDuplicate.customerId}) already exists with the same name and phone number. Contact an administrator for assistance instead of creating another record.`,
+      };
+    }
+  }
 
   const possibleDuplicate = await prisma.customer.findFirst({
     where: {

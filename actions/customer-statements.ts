@@ -10,7 +10,8 @@ import { smsProviderConfigured } from "@/lib/sms-provider";
 import { CUSTOMER_ACCOUNT_BALANCE_SUMMARY_TYPE, CUSTOMER_ACCOUNT_STATEMENT_TYPE, dispatchDueSms } from "@/lib/sms-notifications";
 import { normalizeSmsPhone } from "@/lib/sms-rules";
 import { appendSmsSupportFooter } from "@/lib/sms-message";
-import { accountBalanceSummarySmsText, accountStatementFingerprint, accountStatementLines, statementMoney } from "@/lib/account-statement";
+import { accountStatementFingerprint, accountStatementLines, statementMoney } from "@/lib/account-statement";
+import { renderSmsTemplate } from "@/lib/sms-templates";
 
 function clean(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -36,7 +37,12 @@ export async function sendAccountStatementSms(formData: FormData) {
   if (!smsProviderConfigured()) redirect(`${returnTo}?statement=provider`);
 
   const settings = await prisma.setting.findFirst({
-    select: { smsNotificationsEnabled: true, defaultCurrency: true },
+    select: {
+      smsNotificationsEnabled: true,
+      defaultCurrency: true,
+      smsAccountStatementTemplate: true,
+      smsAccountBalanceSummaryTemplate: true,
+    },
   });
   if (!settings?.smsNotificationsEnabled) redirect(`${returnTo}?statement=paused`);
 
@@ -85,8 +91,18 @@ export async function sendAccountStatementSms(formData: FormData) {
     const statementUrl = document ? `${appUrl}/api/customer-statements/${document.publicToken}` : null;
     const firstName = source.customer.fullName.trim().split(/\s+/)[0] || "Customer";
     const message = mode === "balance"
-      ? accountBalanceSummarySmsText(firstName, source.product.name, source.totalPaid, source.balance, currency)
-      : `Hello ${firstName}, your ${source.product.name} account statement is ready. Current balance: ${statementMoney(source.balance, currency)}. Download it here: ${statementUrl}`;
+      ? renderSmsTemplate("accountBalanceSummary", settings.smsAccountBalanceSummaryTemplate, {
+          customerName: firstName,
+          productName: source.product.name,
+          paidAmount: statementMoney(source.totalPaid, currency),
+          balance: statementMoney(source.balance, currency),
+        })
+      : renderSmsTemplate("accountStatement", settings.smsAccountStatementTemplate, {
+          customerName: firstName,
+          productName: source.product.name,
+          balance: statementMoney(source.balance, currency),
+          statementUrl: statementUrl ?? "",
+        });
     const body = appendSmsSupportFooter(message);
     const notification = await tx.smsNotification.create({
       data: {

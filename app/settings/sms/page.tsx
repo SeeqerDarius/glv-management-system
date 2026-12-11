@@ -58,6 +58,8 @@ export default async function SmsPage() {
         <SmsTemplateEditor templateKey="staffReassignment" initialValue={smsTemplateValue("staffReassignment", settings?.smsCustomerStaffReassignmentTemplate)} />
         <SmsTemplateEditor templateKey="staffCustomerAssigned" initialValue={smsTemplateValue("staffCustomerAssigned", settings?.smsStaffCustomerAssignedTemplate)} />
         <SmsTemplateEditor templateKey="staffLogin" initialValue={smsTemplateValue("staffLogin", settings?.smsStaffLoginTemplate)} />
+        <SmsTemplateEditor templateKey="accountStatement" initialValue={smsTemplateValue("accountStatement", settings?.smsAccountStatementTemplate)} />
+        <SmsTemplateEditor templateKey="accountBalanceSummary" initialValue={smsTemplateValue("accountBalanceSummary", settings?.smsAccountBalanceSummaryTemplate)} />
       </div>
       <div className="flex flex-wrap gap-3">
         <PlainSubmitButton pendingLabel="Saving" className="rounded bg-green-800 px-4 py-2 font-medium text-white">Save message templates</PlainSubmitButton>
