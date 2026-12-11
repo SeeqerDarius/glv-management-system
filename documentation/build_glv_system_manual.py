@@ -442,6 +442,21 @@ def build():
     doc.add_paragraph("People records leave requests with approve or reject decisions and dated performance reviews scored from one to five. Payroll records salary payments using the existing salary history and sends the existing salary SMS only to the paid staff member. Accounting records operating expenses and builds a cash position from customer collections less salary payments and expenses; staff deposits are reconciliation records and are not counted again as revenue. In the expense cashbook, administrators can review all recorded entries or filter by date range, then edit an entry to correct a mistake. The system records the before and after values and the editor in the audit log. Analytics shows current month revenue, payroll, expenses, net cash, headcount, leave and performance figures from the same records.")
     doc.add_paragraph("Only administrators can open this page or change its records. Writes are audit logged. Apply migration 20260909183000_integrated_business_management before release. Version 1 application backup and restore does not yet carry the new leave, performance review and expense records, so operators must retain database-level backups and must not rely on an older application backup to recover this data.")
 
+    doc.add_paragraph("AI Support", style="Heading 1")
+    doc.add_paragraph(
+        "The floating AI Support chat is available to signed-in staff and administrators. "
+        "It answers GLV workflow questions and can look up a customer's account balances and "
+        "recent payments, collection totals, staff deposits, and account-status totals. Staff "
+        "are limited to their own assigned customers and records; administrators can ask for "
+        "business-wide figures. Each live answer links to the relevant GLV page and indicates "
+        "when the data was checked. Recorded customer payments and staff deposits are separate "
+        "measures. The assistant is read-only and cannot make changes or send messages. "
+        "Conversation history is private to the signed-in user and is removed after 90 days "
+        "without activity; a protected daily job removes expired conversations. AI answers send the question and only the minimum approved data "
+        "needed to Groq; phone numbers, email, address, and national ID are not sent. "
+        "Live answers require the server-side GROQ_API_KEY configuration."
+    )
+
     doc.add_paragraph("Feature Summary for Demonstrations", style="Heading 1")
     doc.add_paragraph(
         "GLV Management System brings customer onboarding, installment account management, "

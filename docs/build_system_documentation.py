@@ -296,7 +296,7 @@ def build_body() -> str:
     """, "Diagram 1: System Architecture"))
     body.append(table([
         ["Layer", "Key files", "Responsibility"],
-        ["Presentation shell", "app/layout.tsx, components/app-shell.tsx, components/dashboard-nav.tsx", "Protected layout, sidebar navigation, role-specific menu visibility, notification badges, admin AI support bubble. The former floating calculator widget and the cloned per-table top scrollbar have both been removed; scrollbars are styled once in globals.css and tabbed pages share components/ui/tabs-nav.tsx."],
+        ["Presentation shell", "app/layout.tsx, components/app-shell.tsx, components/dashboard-nav.tsx", "Protected layout, sidebar navigation, role-specific menu visibility, notification badges, and authenticated role-scoped AI support bubble. The former floating calculator widget and the cloned per-table top scrollbar have both been removed; scrollbars are styled once in globals.css and tabbed pages share components/ui/tabs-nav.tsx."],
         ["Pages", "app/**/page.tsx", "Server-rendered module screens for dashboard, customers, accounts, payments, products, staff, reports, settings, activity, credits, and audit logs."],
         ["Mutations", "actions/*.ts", "Server Actions for authenticated business writes and audit logging."],
         ["Domain services", "lib/*.ts", "Shared business logic for auth config, reports, lifecycle, procurement, account creation, payment recording, settings, permissions, and utilities. lib/prisma.ts exports a lazy proxy so a build needs no database credentials."],
@@ -391,7 +391,7 @@ def build_body() -> str:
         ["Audit Logs", "/audit-logs", "Read-only trail of important system actions."],
         ["Settings", "/settings?tab=..., /settings/legal, /settings/sms", "Super Admin control panel organised as tabs (Company, Business Rules, Payroll, Notifications, Security, Appearance, Product Categories, Data and System). Each tab saves only its own fields."],
         ["Notifications", "/api/notifications", "Attention counts for modules such as procurement, overdue/suspended accounts (overdue computed from the expected end date) and paid-off accounts awaiting delivery; sidebar clears opened notifications locally."],
-        ["AI Support", "/api/support/assistant, lib/ai-support.ts, components/ai-support-chat.tsx", "Admin-only Groq-backed support assistant for GLV workflows, with model fallback when a hosted model is retired."],
+        ["AI Support", "/api/support/assistant, lib/ai-support.ts, lib/ai-support-data.ts, components/ai-support-chat.tsx", "Authenticated Groq assistant with server-executed read-only tools, role-scoped customer data, linked sources, and private 90-day conversation history."],
         ["Health/Logout", "/api/system/health, /api/logout", "Basic health check and logout/cookie cleanup."],
     ], [1700, 2600, 5060]))
 
@@ -608,8 +608,10 @@ def build_body() -> str:
         ["Notification source", "app/api/notifications/route.ts"],
         ["Badge rendering", "components/dashboard-nav.tsx"],
         ["Dismissal storage", "components/app-shell.tsx localStorage key glv-dismissed-attention"],
-        ["AI support", "Admin-only floating chat bubble; route calls Groq chat completions only when GROQ_API_KEY is configured."],
-        ["AI support scope", "Navigation, permissions, payments, accounts, products, procurement, staff, reports, settings, and troubleshooting."],
+        ["AI support", "Floating chat bubble for authenticated users; route calls Groq chat completions only when GROQ_API_KEY is configured."],
+        ["AI support scope", "Answers GLV workflow questions and can read customer account balances/recent payments, collection summaries, monthly staff performance, and portfolio totals. STAFF queries are restricted to assigned customers and own staff data; ADMIN and SUPER_ADMIN can query business-wide data."],
+        ["AI support privacy and history", "Only minimum account/payment fields needed for the answer are sent to Groq; phone, email, address, and national ID are excluded. Conversations are private to the signed-in user and deleted after 90 days without activity by assistant use or the daily 03:00 UTC CRON_SECRET-protected retention job. Sources link to relevant app pages and show when data was checked."],
+        ["AI support actions", "Read-only. The assistant cannot change records, send SMS, or perform privileged actions."],
         ["Customer message queue", "CustomerMessage records are created by lib/customer-communications.ts and dispatched by the notifications route or daily cron."],
         ["No-contact handling", "No message is queued; staff explain terms verbally and show the receipt/product tracking information."],
     ], [2300, 7060]))
@@ -662,7 +664,7 @@ def build_body() -> str:
         ["Screenshots", "Live authenticated screenshots were not embedded because the in-app browser connector failed in this Windows session before opening. Diagrams are included instead."],
         ["Settings effectiveness", "Many settings persist today; verify downstream consumers before claiming a setting changes behavior."],
         ["Notification persistence", "Notifications clear locally by signature; there is no database notification/read model yet."],
-        ["AI support persistence", "Chat state is browser-local and not audited or stored."],
+        ["AI support external service", "Live AI answers require GROQ_API_KEY and transmit the question plus approved minimum query results to Groq; account data is not written back by the assistant."],
         ["Prisma package config", "Prisma warns that package.json#prisma is deprecated for Prisma 7; not currently blocking."],
         ["Database reachability", "Full build and migration deploy require Supabase connectivity through the correct pooler."],
         ["Unstaged local file", "app/page.tsx had an unrelated local edit at the time this documentation was generated; it is not part of the pushed procurement/reporting release."],

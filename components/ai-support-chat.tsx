@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 type SupportMessage = {
   role: "user" | "assistant";
   content: string;
+  sources?: { label: string; href: string }[];
+  createdAt?: string;
 };
 
 type AiSupportChatProps = {
@@ -40,6 +42,7 @@ export function AiSupportChat({ userName, roleLabel }: AiSupportChatProps) {
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const messageListRef = useRef<HTMLDivElement | null>(null);
 
   const canSend = input.trim().length > 0 && !pending;
@@ -53,6 +56,24 @@ export function AiSupportChat({ userName, roleLabel }: AiSupportChatProps) {
       behavior: "smooth",
     });
   }, [open, messages, pending]);
+
+  useEffect(() => {
+    if (!open || historyLoaded) return;
+    let cancelled = false;
+    void fetch("/api/support/assistant", { method: "GET" })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return await response.json() as { messages?: SupportMessage[] };
+      })
+      .then((data) => {
+        if (!cancelled && data?.messages?.length) setMessages(data.messages);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setHistoryLoaded(true);
+      });
+    return () => { cancelled = true; };
+  }, [open, historyLoaded]);
 
   async function submitMessage(messageText: string) {
     const cleanMessage = messageText.trim();
@@ -68,6 +89,7 @@ export function AiSupportChat({ userName, roleLabel }: AiSupportChatProps) {
     setError(null);
     setPending(true);
     setOpen(true);
+    setHistoryLoaded(true);
 
     try {
       const response = await fetch("/api/support/assistant", {
@@ -76,13 +98,15 @@ export function AiSupportChat({ userName, roleLabel }: AiSupportChatProps) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          messages: nextMessages.slice(-10),
+          message: cleanMessage,
         }),
       });
 
       const data = (await response.json()) as {
         reply?: string;
         error?: string;
+        sources?: { label: string; href: string }[];
+        asOf?: string;
       };
 
       if (!response.ok) {
@@ -94,8 +118,11 @@ export function AiSupportChat({ userName, roleLabel }: AiSupportChatProps) {
         {
           role: "assistant",
           content: data.reply || "I could not prepare a response.",
+          sources: data.sources ?? [],
+          createdAt: data.asOf,
         },
       ]);
+      setHistoryLoaded(true);
     } catch (caughtError) {
       setError(
         caughtError instanceof Error
@@ -169,6 +196,28 @@ export function AiSupportChat({ userName, roleLabel }: AiSupportChatProps) {
                   }`}
                 >
                   <p className="whitespace-pre-wrap">{message.content}</p>
+                  {message.sources?.length ? (
+                    <div className="mt-2 border-t border-gray-200 pt-2 text-xs text-gray-500">
+                      <span className="font-medium">Sources:</span>{" "}
+                      {message.sources.map((source, sourceIndex) => (
+                        <span key={`${source.href}-${sourceIndex}`}>
+                          {sourceIndex > 0 ? ", " : null}
+                          <a href={source.href} className="underline decoration-gray-400 underline-offset-2 hover:text-green-800">
+                            {source.label}
+                          </a>
+                        </span>
+                      ))}
+                      {message.createdAt ? (
+                        <div className="mt-1">
+                          Data checked {new Intl.DateTimeFormat("en-GH", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                            timeZone: "Africa/Accra",
+                          }).format(new Date(message.createdAt))} Ghana time
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
                 {message.role === "user" ? (
                   <span className="mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-lime-100 text-green-800">

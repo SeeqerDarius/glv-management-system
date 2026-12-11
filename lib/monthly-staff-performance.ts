@@ -34,18 +34,26 @@ export function rankMonthlyStaffPerformance<
   return ranked;
 }
 
-export async function getMonthlyStaffPerformanceReport(monthDate: Date) {
+export async function getMonthlyStaffPerformanceReport(monthDate: Date, staffId?: string) {
   const start = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
   const calendarEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0, 23, 59, 59, 999);
   const now = new Date();
   const end = start > now ? calendarEnd : calendarEnd > now ? now : calendarEnd;
   const [staff, accounts, deposits] = await Promise.all([
-    prisma.staff.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, fullName: true } }),
+    prisma.staff.findMany({
+      where: staffId ? { id: staffId } : undefined,
+      orderBy: { code: "asc" },
+      select: { id: true, code: true, fullName: true },
+    }),
     prisma.customerAccount.findMany({
+      where: staffId ? { customer: { staffId } } : undefined,
       include: { customer: { select: { staffId: true } } },
     }),
     prisma.staffDeposit.findMany({
-      where: { depositDate: { gte: start, lte: end } },
+      where: {
+        depositDate: { gte: start, lte: end },
+        ...(staffId ? { staffId } : {}),
+      },
       select: { staffId: true, amount: true },
     }),
   ]);

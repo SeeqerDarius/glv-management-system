@@ -367,7 +367,7 @@ export function AppShell({ children, user, brand }: {
         </main>
         <Footer />
       </div>
-      {isAdmin ? (
+      {user ? (
         <AiSupportChat userName={user.name || "GLV User"} roleLabel={roleLabel} />
       ) : null}
     </div>

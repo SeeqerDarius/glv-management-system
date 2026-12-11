@@ -4,97 +4,172 @@ import {
   requestSupportReply,
   supportSystemPrompt,
   type SupportMessage,
+  type SupportSource,
 } from "@/lib/ai-support";
+import { runSupportTool, type SupportScope } from "@/lib/ai-support-data";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminRole } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
-function cleanMessages(value: unknown): SupportMessage[] {
-  if (!Array.isArray(value)) return [];
+const RETENTION_DAYS = 90;
+const MAX_MESSAGE_LENGTH = 2000;
 
-  return value
-    .filter((message): message is SupportMessage => {
-      if (!message || typeof message !== "object") return false;
-      const candidate = message as Partial<SupportMessage>;
-      return (
-        (candidate.role === "user" || candidate.role === "assistant") &&
-        typeof candidate.content === "string" &&
-        candidate.content.trim().length > 0
-      );
-    })
-    .slice(-10)
-    .map((message) => ({
-      role: message.role,
-      content: message.content.trim().slice(0, 2000),
-    }));
+function addRetentionDays(date: Date) {
+  const result = new Date(date);
+  result.setDate(result.getDate() + RETENTION_DAYS);
+  return result;
+}
+
+async function authenticatedUser() {
+  const session = await auth();
+  if (!session?.user?.id) return null;
+  return prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      permissions: true,
+      staffId: true,
+    },
+  });
+}
+
+async function expireOldConversations() {
+  await prisma.aiSupportConversation.deleteMany({
+    where: { expiresAt: { lt: new Date() } },
+  });
+}
+
+export async function GET() {
+  const user = await authenticatedUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  await expireOldConversations();
+  const conversation = await prisma.aiSupportConversation.findUnique({
+    where: { userId: user.id },
+    select: {
+      updatedAt: true,
+      messages: {
+        orderBy: { createdAt: "desc" },
+        take: 40,
+        select: { role: true, content: true, sources: true, createdAt: true },
+      },
+    },
+  });
+  const messages = (conversation?.messages ?? []).reverse().map((message) => ({
+    role: message.role === "assistant" ? "assistant" : "user",
+    content: message.content,
+    sources: Array.isArray(message.sources) ? message.sources as SupportSource[] : [],
+    createdAt: message.createdAt.toISOString(),
+  }));
+  return NextResponse.json({ messages, updatedAt: conversation?.updatedAt.toISOString() ?? null });
 }
 
 export async function POST(request: Request) {
-  const session = await auth();
+  const user = await authenticatedUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const body = (await request.json().catch(() => null)) as { message?: unknown } | null;
+  const message = typeof body?.message === "string" ? body.message.trim().slice(0, MAX_MESSAGE_LENGTH) : "";
+  if (!message) {
+    return NextResponse.json({ error: "Send a question for AI Support." }, { status: 400 });
   }
 
-  if (!isAdminRole(session.user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  await expireOldConversations();
+  const now = new Date();
+  const existingConversation = await prisma.aiSupportConversation.findUnique({
+    where: { userId: user.id },
+    select: { id: true },
+  });
+  const previous = existingConversation
+    ? await prisma.aiSupportMessage.findMany({
+        where: { conversationId: existingConversation.id },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        select: { role: true, content: true },
+      })
+    : [];
+  const messages: SupportMessage[] = [
+    ...previous.reverse().map((item) => ({
+      role: item.role === "assistant" ? "assistant" as const : "user" as const,
+      content: item.content,
+    })),
+    { role: "user", content: message },
+  ];
 
-  const body = (await request.json().catch(() => null)) as {
-    messages?: unknown;
-  } | null;
-  const messages = cleanMessages(body?.messages);
-  const hasUserMessage = messages.some((message) => message.role === "user");
-
-  if (!hasUserMessage) {
-    return NextResponse.json(
-      { error: "Send a question for AI Support." },
-      { status: 400 },
-    );
-  }
-
-  const settings = await prisma.setting
-    .findFirst({
-      select: {
-        defaultCurrency: true,
-        procurementThresholdPercent: true,
-        paymentEditWindowHours: true,
-        smsNotificationsEnabled: true,
-      },
-    })
-    .catch(() => null);
-
-  const role = session.user.role || "STAFF";
+  const settings = await prisma.setting.findFirst({
+    select: {
+      defaultCurrency: true,
+      procurementThresholdPercent: true,
+      paymentEditWindowHours: true,
+      smsNotificationsEnabled: true,
+    },
+  }).catch(() => null);
+  const role = user.role;
+  const roleLabel = role === "SUPER_ADMIN" ? "Super Admin" : role === "ADMIN" ? "Admin" : "Staff";
   const systemPrompt = supportSystemPrompt({
     role,
-    roleLabel:
-      role === "SUPER_ADMIN" ? "Super Admin" : role === "ADMIN" ? "Admin" : "Staff",
-    userName: session.user.name || "GLV User",
-    permissions: Array.isArray(session.user.permissions)
-      ? session.user.permissions
-      : [],
+    roleLabel,
+    userName: user.name || "GLV User",
+    permissions: user.permissions,
     currency: settings?.defaultCurrency || "GHS",
     procurementThresholdPercent: settings?.procurementThresholdPercent ?? 70,
     paymentEditWindowHours: settings?.paymentEditWindowHours ?? 3,
     smsEnabled: settings?.smsNotificationsEnabled ?? false,
+    businessDate: new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Accra",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now),
   });
+  const scope: SupportScope = { role, staffId: user.staffId };
 
   try {
-    const { reply } = await requestSupportReply({ systemPrompt, messages });
-
-    return NextResponse.json({ reply });
+    const result = await requestSupportReply({
+      systemPrompt,
+      messages,
+      runTool: async (name, args) => {
+        const output = await runSupportTool(name, args, scope) as { sources?: SupportSource[]; [key: string]: unknown };
+        const { sources = [], ...data } = output;
+        return {
+          data: { ...data, asOf: new Date().toISOString(), timeZone: "Africa/Accra" },
+          sources,
+        };
+      },
+    });
+    const createdAt = new Date();
+    await prisma.$transaction(async (transaction) => {
+      const conversation = await transaction.aiSupportConversation.upsert({
+        where: { userId: user.id },
+        create: { userId: user.id, expiresAt: addRetentionDays(createdAt) },
+        update: { expiresAt: addRetentionDays(createdAt) },
+        select: { id: true },
+      });
+      await transaction.aiSupportMessage.create({
+        data: { conversationId: conversation.id, role: "user", content: message },
+      });
+      await transaction.aiSupportMessage.create({
+        data: {
+          conversationId: conversation.id,
+          role: "assistant",
+          content: result.reply,
+          sources: result.sources,
+        },
+      });
+    });
+    return NextResponse.json({
+      reply: result.reply,
+      sources: result.sources,
+      asOf: createdAt.toISOString(),
+    });
   } catch (error) {
     if (error instanceof AiSupportError) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: error.status },
-      );
+      return NextResponse.json({ error: error.message }, { status: error.status });
     }
-
     console.error("AI_SUPPORT_UNEXPECTED_ERROR", error);
-
     return NextResponse.json(
       { error: "AI Support could not prepare a response. Try again shortly." },
       { status: 502 },

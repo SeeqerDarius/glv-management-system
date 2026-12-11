@@ -1,0 +1,325 @@
+import { AccountStatus } from "@prisma/client";
+import { collectionTargetForRange } from "@/lib/collection-targets";
+import { getMonthlyStaffPerformanceReport } from "@/lib/monthly-staff-performance";
+import { prisma } from "@/lib/prisma";
+
+export type SupportSource = { label: string; href: string };
+export type SupportScope = {
+  role: string;
+  staffId: string | null;
+};
+
+const BUSINESS_TIME_ZONE = "Africa/Accra";
+const HOUR_MS = 60 * 60 * 1000;
+
+function ghanaDateParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: BUSINESS_TIME_ZONE,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(date);
+  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  return { year: value("year"), month: value("month"), day: value("day") };
+}
+
+function ghanaMidnightUtc(year: number, month: number, day: number) {
+  // Ghana is UTC year-round, so midnight in Accra is 21:00 UTC on the prior day.
+  return new Date(Date.UTC(year, month - 1, day) - 3 * HOUR_MS);
+}
+
+export function supportPeriodRange(period: string, now = new Date()) {
+  const local = ghanaDateParts(now);
+  const today = new Date(Date.UTC(local.year, local.month - 1, local.day));
+  const weekday = today.getUTCDay();
+  const monday = new Date(today);
+  monday.setUTCDate(today.getUTCDate() + (weekday === 0 ? -6 : 1 - weekday));
+
+  let start: Date;
+  let endExclusive: Date;
+  if (period === "today") {
+    start = today;
+    endExclusive = new Date(today);
+    endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+  } else if (period === "this_week" || period === "last_week") {
+    start = new Date(monday);
+    if (period === "last_week") start.setUTCDate(start.getUTCDate() - 7);
+    endExclusive = new Date(start);
+    endExclusive.setUTCDate(endExclusive.getUTCDate() + 7);
+    if (period === "this_week") {
+      endExclusive = new Date(today);
+      endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+    }
+  } else if (period === "this_month" || period === "last_month") {
+    const monthStart = new Date(Date.UTC(local.year, local.month - 1, 1));
+    start = period === "last_month" ? new Date(Date.UTC(local.year, local.month - 2, 1)) : monthStart;
+    endExclusive = period === "last_month"
+      ? monthStart
+      : new Date(Date.UTC(local.year, local.month - 1, local.day + 1));
+  } else {
+    throw new Error("Unsupported period");
+  }
+
+  const startDate = ghanaMidnightUtc(start.getUTCFullYear(), start.getUTCMonth() + 1, start.getUTCDate());
+  const endDate = ghanaMidnightUtc(endExclusive.getUTCFullYear(), endExclusive.getUTCMonth() + 1, endExclusive.getUTCDate());
+  return { start: startDate, endExclusive: endDate };
+}
+
+function periodLabel(period: string) {
+  return ({
+    today: "today",
+    this_week: "this week to date",
+    last_week: "last week",
+    this_month: "this month to date",
+    last_month: "last month",
+  } as Record<string, string>)[period] ?? period;
+}
+
+function isAdmin(scope: SupportScope) {
+  return scope.role === "ADMIN" || scope.role === "SUPER_ADMIN";
+}
+
+export function supportCustomerWhere(scope: SupportScope) {
+  if (isAdmin(scope)) return {};
+  return scope.staffId ? { staffId: scope.staffId } : { id: "__no_staff_profile__" };
+}
+
+function customerScope(scope: SupportScope) {
+  return supportCustomerWhere(scope);
+}
+
+export async function searchCustomerAccounts(identifier: string, scope: SupportScope) {
+  const value = identifier.trim().slice(0, 120);
+  if (value.length < 2) return { results: [], sources: [] as SupportSource[] };
+
+  const customers = await prisma.customer.findMany({
+    where: {
+      ...customerScope(scope),
+      OR: [
+        { customerId: { equals: value, mode: "insensitive" } },
+        { fullName: { contains: value, mode: "insensitive" } },
+      ],
+    },
+    take: 5,
+    orderBy: { fullName: "asc" },
+    select: {
+      id: true,
+      customerId: true,
+      fullName: true,
+      accounts: {
+        orderBy: { createdAt: "desc" },
+        take: 12,
+        select: {
+          id: true,
+          status: true,
+          deliveryStatus: true,
+          targetAmount: true,
+          totalPaid: true,
+          balance: true,
+          startDate: true,
+          product: { select: { name: true } },
+          payments: {
+            orderBy: { paymentDate: "desc" },
+            take: 3,
+            select: { amount: true, paymentDate: true, receiptNo: true },
+          },
+        },
+      },
+    },
+  });
+
+  return {
+    results: customers.map((customer) => ({
+      customerId: customer.customerId,
+      customerName: customer.fullName,
+      accounts: customer.accounts.map((account) => ({
+        accountId: account.id,
+        product: account.product.name,
+        status: account.status,
+        deliveryStatus: account.deliveryStatus,
+        target: account.targetAmount,
+        paid: account.totalPaid,
+        balance: account.balance,
+        startDate: account.startDate.toISOString().slice(0, 10),
+        recentPayments: account.payments.map((payment) => ({
+          amount: payment.amount,
+          date: payment.paymentDate.toISOString().slice(0, 10),
+          receiptNo: payment.receiptNo,
+        })),
+      })),
+    })),
+    sources: customers.map((customer) => ({
+      label: `${customer.customerId} account profile`,
+      href: `/customers/${customer.id}`,
+    })),
+  };
+}
+
+export async function getCollectionSummary(
+  period: string,
+  basis: string,
+  scope: SupportScope,
+) {
+  if (!["today", "this_week", "last_week", "this_month", "last_month"].includes(period)) {
+    throw new Error("Unsupported period");
+  }
+  if (!["recorded_customer_payments", "staff_deposits"].includes(basis)) {
+    throw new Error("Unsupported collection basis");
+  }
+  const { start, endExclusive } = supportPeriodRange(period);
+  const admin = isAdmin(scope);
+  const staff = scope.staffId
+    ? await prisma.staff.findMany({
+        where: admin ? {} : { id: scope.staffId },
+        orderBy: { code: "asc" },
+        select: { id: true, code: true, fullName: true },
+      })
+    : [];
+
+  const assignedAccounts = scope.staffId || admin
+    ? await prisma.customerAccount.findMany({
+        where: {
+          customer: admin ? {} : { staffId: scope.staffId || "__no_staff_profile__" },
+          status: { notIn: [AccountStatus.CANCELLED, AccountStatus.CLOSED] },
+          startDate: { lt: endExclusive },
+          balance: { gt: 0 },
+        },
+        select: { status: true, startDate: true, balance: true, dailyAmount: true, customer: { select: { staffId: true } } },
+      })
+    : [];
+  const targetByStaff = new Map<string, number>();
+  for (const member of staff) {
+    targetByStaff.set(member.id, collectionTargetForRange(
+      assignedAccounts.filter((account) => account.customer.staffId === member.id),
+      start,
+      new Date(endExclusive.getTime() - 1),
+    ));
+  }
+
+  const byStaff = new Map(staff.map((member) => [member.id, 0]));
+  if (basis === "staff_deposits") {
+    const deposits = await prisma.staffDeposit.groupBy({
+      by: ["staffId"],
+      where: {
+        depositDate: { gte: start, lt: endExclusive },
+        ...(admin ? {} : { staffId: scope.staffId || "__no_staff_profile__" }),
+      },
+      _sum: { amount: true },
+    });
+    for (const row of deposits) byStaff.set(row.staffId, row._sum.amount ?? 0);
+  } else {
+    const groupedPayments = await prisma.payment.groupBy({
+      by: ["accountId"],
+      where: {
+        paymentDate: { gte: start, lt: endExclusive },
+        account: { customer: admin ? {} : { staffId: scope.staffId || "__no_staff_profile__" } },
+      },
+      _sum: { amount: true },
+    });
+    const accountIds = groupedPayments.map((row) => row.accountId);
+    const owners = accountIds.length
+      ? await prisma.customerAccount.findMany({
+          where: { id: { in: accountIds } },
+          select: { id: true, customer: { select: { staffId: true } } },
+        })
+      : [];
+    const staffByAccount = new Map(owners.map((account) => [account.id, account.customer.staffId]));
+    for (const row of groupedPayments) {
+      const ownerStaffId = staffByAccount.get(row.accountId);
+      if (ownerStaffId) byStaff.set(ownerStaffId, (byStaff.get(ownerStaffId) ?? 0) + (row._sum.amount ?? 0));
+    }
+  }
+
+  const rows = staff.map((member) => ({
+    staffCode: member.code,
+    staffName: member.fullName,
+    amount: byStaff.get(member.id) ?? 0,
+    collectionTarget: targetByStaff.get(member.id) ?? 0,
+  }));
+  const total = rows.reduce((sum, row) => sum + row.amount, 0);
+  const label = basis === "staff_deposits" ? "staff deposits" : "recorded customer payments";
+  return {
+    period: periodLabel(period),
+    basis: label,
+    start: start.toISOString(),
+    endExclusive: endExclusive.toISOString(),
+    total,
+    rows,
+    note: "Recorded customer payments and staff deposits are separate measures. The target is the expected daily collection across assigned unfinished accounts, excluding Closed and Cancelled accounts, for the selected dates.",
+    sources: [{ label: "Reports", href: "/reports" }, { label: "Payments", href: "/payments" }],
+  };
+}
+
+export async function getPortfolioSummary(scope: SupportScope) {
+  const where = { customer: customerScope(scope) };
+  const [accounts, count] = await Promise.all([
+    prisma.customerAccount.findMany({
+      where,
+      select: { status: true, balance: true },
+    }),
+    prisma.customer.count({ where: customerScope(scope) }),
+  ]);
+  const statuses = new Map<string, { accounts: number; balance: number }>();
+  for (const account of accounts) {
+    const current = statuses.get(account.status) ?? { accounts: 0, balance: 0 };
+    current.accounts += 1;
+    current.balance += account.balance;
+    statuses.set(account.status, current);
+  }
+  return {
+    customers: count,
+    totalAccounts: accounts.length,
+    outstandingBalance: accounts.reduce((sum, account) => sum + account.balance, 0),
+    byStatus: Array.from(statuses, ([status, totals]) => ({ status, ...totals })),
+    sources: [{ label: "Accounts", href: "/accounts" }, { label: "Customers", href: "/customers" }],
+  };
+}
+
+export async function getMonthlyPerformance(month: string, scope: SupportScope) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Month must use YYYY-MM format");
+  if (!isAdmin(scope) && !scope.staffId) {
+    return { rows: [], note: "No staff profile is linked to this login.", sources: [] as SupportSource[] };
+  }
+  const [year, monthNumber] = month.split("-").map(Number);
+  const report = await getMonthlyStaffPerformanceReport(new Date(year, monthNumber - 1, 1), isAdmin(scope) ? undefined : scope.staffId!);
+  const rows = report.rows.map((row) => ({
+    staffCode: row.staffCode,
+    staffName: row.staffName,
+    monthlyDeposits: row.monthlyDeposits,
+    monthlyTarget: row.monthlyTarget,
+    targetAttainmentPercent: row.monthlyTarget > 0 ? row.monthlyDeposits / row.monthlyTarget * 100 : null,
+    activeAccounts: row.activeAccounts,
+    newActiveAccounts: row.newActiveAccounts,
+    ...(isAdmin(scope) ? { rank: row.rank } : {}),
+  }));
+  return {
+    month,
+    rows,
+    rankBasis: "current active account count; ties share rank",
+    note: "Monthly deposits are compared with the target for assigned unfinished accounts except Closed and Cancelled. Historical active-account counts are reconstructed from current account status because status history is not stored.",
+    sources: [{ label: "Reports", href: "/reports#staff-performance" }],
+  };
+}
+
+export async function runSupportTool(name: string, rawArguments: unknown, scope: SupportScope) {
+  if (!rawArguments || typeof rawArguments !== "object" || Array.isArray(rawArguments)) {
+    throw new Error("Invalid tool arguments");
+  }
+  const args = rawArguments as Record<string, unknown>;
+  if (name === "search_customer_accounts") {
+    if (typeof args.identifier !== "string") throw new Error("Customer identifier required");
+    return searchCustomerAccounts(args.identifier, scope);
+  }
+  if (name === "get_collection_summary") {
+    if (typeof args.period !== "string" || typeof args.basis !== "string") {
+      throw new Error("Period and basis are required");
+    }
+    return getCollectionSummary(args.period, args.basis, scope);
+  }
+  if (name === "get_portfolio_summary") return getPortfolioSummary(scope);
+  if (name === "get_monthly_staff_performance") {
+    if (typeof args.month !== "string") throw new Error("Month is required");
+    return getMonthlyPerformance(args.month, scope);
+  }
+  throw new Error("Unsupported support tool");
+}

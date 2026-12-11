@@ -150,9 +150,14 @@ The first-login/password-reset loop was previously fixed. Do not regress it.
   downstream yet. Always distinguish "saved" from "effective".
 - `/settings/legal`: Super Admin legal-template editor and customer selector for
   generating addressed Terms and Conditions.
-- AI Support: floating chat bubble rendered in the protected app shell for
-  admins only. Staff do not see it and are blocked by the support API route to
-  avoid paid API usage. Backed by Groq; see "AI Support Configuration".
+- AI Support: floating chat bubble for signed-in staff and administrators.
+  Staff lookups are constrained server-side to their own staff profile and
+  assigned customers; ADMIN and SUPER_ADMIN can ask for business-wide figures.
+  It can answer GLV workflow questions and use read-only tools for customer
+  account balances/recent payments, collection and deposit summaries, and
+  portfolio totals. Answers show in-app source links and when live data was
+  checked. Conversations are private per user and expire after 90 days without
+  activity. See "AI Support Configuration" for data handling and setup.
 - The floating calculator widget has been removed. `components/calculator-widget.tsx`
   is deleted and the app shell no longer renders it. AI Support is now the only
   floating bubble.
@@ -200,7 +205,11 @@ The first-login/password-reset loop was previously fixed. Do not regress it.
   Staff Applications, Audit Logs, Reports salary tracking.
 - `app/api/support/assistant/route.ts` calls OpenAI server-side only when
   `OPENAI_API_KEY` is configured.
-- `components/ai-support-chat.tsx` renders the floating support chat UI.
+- `components/ai-support-chat.tsx` renders the floating support chat UI and
+  loads the signed-in user's persisted conversation history.
+- `lib/ai-support-data.ts` contains the allowlist of server-side read-only GLV
+  data lookups. It omits customer phones, emails, addresses, and national IDs
+  from model context.
 - Every form submit control across the app now shows a pending/loading state
   and disables itself while its server action is in flight, closing the gap
   where a slow request let staff click Save/Record/Approve/Reject/Delete
@@ -342,21 +351,47 @@ deliver-with-balance rule, and the SMS rules. Keep it aligned with `lib/`
 whenever a workflow changes, or the assistant will confidently describe
 behaviour the system no longer has.
 
-The in-app assistant is intentionally scoped to GLV workflows and appears as a
-bottom-right floating chat bubble on protected pages for admins only. It should
-help admins understand navigation, permissions, payments, accounts, products,
-procurement, staff workflows, reports, settings, and troubleshooting. It should
-not reveal passwords, bypass permissions, provide legal/financial advice, or
-claim it has changed records.
+The in-app assistant is scoped to GLV workflows and appears as a floating chat
+bubble on protected pages for signed-in staff and administrators. It helps with
+navigation, permissions, payments, accounts, products, procurement, staff
+workflows, reports, settings, and troubleshooting. Its approved live lookups
+cover customer accounts and recent payments, recorded customer collections,
+staff deposits, monthly staff performance, and account portfolio totals. STAFF lookups are restricted to
+the signed-in user's linked staff profile and assigned customers. ADMIN and
+SUPER_ADMIN lookups are business-wide. The system executes only four named
+read-only tools; model-generated tool names or arguments outside the allowlist
+are rejected. The assistant cannot edit records, record payments, send SMS, or
+otherwise take business actions.
+
+Live customer lookups send the customer's GLV ID and name, account product and
+status, target/paid/balance figures, start date, and recent payment amount/date/
+receipt number to Groq for answer generation. Customer phone numbers, email,
+address, photo, and national ID are excluded. Other live questions send only
+the returned totals and staff breakdown required for the question. Questions
+and approved query results are processed by Groq when `GROQ_API_KEY` is set;
+keep the key server-side and use the configured provider account's applicable
+data controls. Answers based on live data include relevant in-app source links
+and an as-of timestamp. Recorded customer payments and staff deposits are
+distinct measures and must never be conflated.
+
+Each user's conversation is stored privately under their user ID. The support
+route deletes expired conversations when it is opened or used; every successful
+turn resets expiry to 90 days after activity. Do not reuse another user's
+conversation ID or expose one user's chat history to another user. Migration
+`20261211100000_ai_support_conversations` adds conversation/message tables with
+cascading deletion. Apply it with `npm run db:deploy` using
+`DATABASE_URL_UNPOOLED` before deploying the dependent application build. A
+daily `CRON_SECRET`-protected Vercel job at 03:00 UTC also removes expired
+conversations; the job is defined in `vercel.json` and
+`/api/cron/ai-support-retention`.
 
 ## Current Caveats
 
-- The support assistant is non-persistent. Chats are held in browser state only.
-- The assistant does not query full business records. It uses the GLV knowledge
-  prompt in `lib/ai-support.ts`, the current user's role and permissions, and a few
-  live settings values (currency, procurement threshold, payment edit window, SMS
-  on/off). It cannot answer "what is customer X's balance" and is told to say so and
-  point at the page that shows it.
+- Live AI answers require `GROQ_API_KEY`. The assistant fails clearly when the
+  key is absent or the provider is unavailable; it must not invent live values.
+- Expired conversation rows are removed on assistant use and by the daily
+  retention cron. Confirm the Vercel cron schedule and `CRON_SECRET` after
+deployment.
 - `api.groq.com` is not reachable from every sandboxed agent session, so the Groq
   integration may not be live-testable during development. Verify it in a deployed
   environment with `GROQ_API_KEY` set.
@@ -531,8 +566,6 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   - **Account status history.** Status has no history table, so status-based
     dashboard figures cannot show week-over-week movement. The sweep's audit
     entries could seed one.
-- Decide whether AI Support conversations should be stored in the database for
-  auditability.
 - Add support actions only after strict permission checks and confirmation UI.
   - `administrationFeePercent` and commission remain disabled and are forced to
   zero until their calculation bases and accounting treatment are defined.
