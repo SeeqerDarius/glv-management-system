@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  aiSupportModels,
   requestSupportReply,
   supportSystemPrompt,
 } from "../lib/ai-support";
@@ -44,6 +45,54 @@ test("AI prompt distinguishes customer payments from staff deposits", () => {
   });
   assert.match(prompt, /read-only tools/i);
   assert.match(prompt, /customer payment records and staff deposits are different measures/i);
+});
+
+test("AI Support defaults to current Groq models", () => {
+  const originalModel = process.env.GROQ_MODEL;
+  delete process.env.GROQ_MODEL;
+
+  try {
+    assert.deepEqual(aiSupportModels(), ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
+  } finally {
+    if (originalModel === undefined) delete process.env.GROQ_MODEL;
+    else process.env.GROQ_MODEL = originalModel;
+  }
+});
+
+test("assistant falls back when the configured Groq model is unavailable", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GROQ_API_KEY;
+  const originalModel = process.env.GROQ_MODEL;
+  const requestedModels: string[] = [];
+  process.env.GROQ_API_KEY = "test-key";
+  process.env.GROQ_MODEL = "retired-model";
+
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const payload = JSON.parse(String(init?.body)) as { model: string };
+    requestedModels.push(payload.model);
+    if (payload.model === "retired-model") {
+      return new Response(JSON.stringify({ error: { code: "model_not_found" } }), { status: 404 });
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: "Hello from the fallback." } }] }), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const result = await requestSupportReply({
+      systemPrompt: "Reply briefly.",
+      messages: [{ role: "user", content: "Hello." }],
+      runTool: async () => ({ data: null, sources: [] }),
+    });
+
+    assert.equal(result.reply, "Hello from the fallback.");
+    assert.equal(result.model, "openai/gpt-oss-120b");
+    assert.deepEqual(requestedModels, ["retired-model", "openai/gpt-oss-120b"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = originalKey;
+    if (originalModel === undefined) delete process.env.GROQ_MODEL;
+    else process.env.GROQ_MODEL = originalModel;
+  }
 });
 
 test("assistant executes an allowlisted live tool and returns its source", async () => {

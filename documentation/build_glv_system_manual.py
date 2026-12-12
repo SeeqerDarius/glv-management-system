@@ -454,7 +454,8 @@ def build():
         "Conversation history is private to the signed-in user and is removed after 90 days "
         "without activity; a protected daily job removes expired conversations. AI answers send the question and only the minimum approved data "
         "needed to Groq; phone numbers, email, address, and national ID are not sent. "
-        "Live answers require the server-side GROQ_API_KEY configuration."
+        "Live answers require the server-side GROQ_API_KEY configuration and a Groq model available to that key. "
+        "The production default is openai/gpt-oss-120b, with openai/gpt-oss-20b as a fallback."
     )
 
     doc.add_paragraph("Feature Summary for Demonstrations", style="Heading 1")

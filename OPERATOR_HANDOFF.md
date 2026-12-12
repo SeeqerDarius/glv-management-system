@@ -330,16 +330,20 @@ project settings for production, `.env.local` for local development):
 
 ```env
 GROQ_API_KEY=...
-GROQ_MODEL=llama-3.3-70b-versatile
+GROQ_MODEL=openai/gpt-oss-120b
 ```
 
-`GROQ_MODEL` is optional. When unset, `lib/ai-support.ts` uses its built-in
-candidate list. Groq retires hosted models on notice, so the route tries the
-configured model first and falls through the remaining production models when a
-model comes back unknown or decommissioned. That keeps the assistant answering
-after a retirement instead of failing until someone ships a code change. If
-every candidate is rejected, the chat says to set `GROQ_MODEL` to a current
-Groq model, which is the whole fix.
+`GROQ_MODEL` is optional. When unset, `lib/ai-support.ts` uses the supported
+`openai/gpt-oss-120b` and `openai/gpt-oss-20b` candidates. These models support
+the assistant's read-only tool calls. Groq retires hosted models on notice, so
+the route tries the configured model first and falls through the remaining
+production candidates when a model is unknown or decommissioned. If every
+candidate is rejected, check the Groq model permissions and set `GROQ_MODEL` to
+a current model available to the API key.
+
+Production currently sets `GROQ_MODEL=openai/gpt-oss-120b` in Vercel. The
+`llama-3.3-70b-versatile` and `llama-3.1-8b-instant` models may require
+enterprise access and are not the default fallback for this deployment.
 
 Never expose `GROQ_API_KEY` to client components and never commit it. The key
 is read only inside the server route.
