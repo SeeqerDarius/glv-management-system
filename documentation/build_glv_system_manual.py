@@ -446,7 +446,11 @@ def build():
     doc.add_paragraph(
         "The floating AI Support chat is available to signed-in staff and administrators. "
         "It answers GLV workflow questions and can look up a customer's account balances and "
-        "recent payments, collection totals, staff deposits, and account-status totals. Staff "
+        "recent payments, customer records created during supported periods, combined business "
+        "snapshots, collection totals, staff deposits, monthly staff performance, and account-status totals. "
+        "Business snapshots separate recorded customer payments from staff deposits and combine "
+        "period performance with current account status. New-customer "
+        "counts use the customer record creation date, not new product accounts. Staff "
         "are limited to their own assigned customers and records; administrators can ask for "
         "business-wide figures. Each live answer links to the relevant GLV page and indicates "
         "when the data was checked. Recorded customer payments and staff deposits are separate "
@@ -454,6 +458,8 @@ def build():
         "Conversation history is private to the signed-in user and is removed after 90 days "
         "without activity; a protected daily job removes expired conversations. AI answers send the question and only the minimum approved data "
         "needed to Groq; phone numbers, email, address, and national ID are not sent. "
+        "The chat formats common Markdown, including emphasis, lists, and approved internal links, "
+        "so raw formatting markers do not show in replies. "
         "Live answers require the server-side GROQ_API_KEY configuration and a Groq model available to that key. "
         "The production default is openai/gpt-oss-120b, with openai/gpt-oss-20b as a fallback."
     )

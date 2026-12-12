@@ -252,26 +252,82 @@ export async function getCollectionSummary(
 
 export async function getPortfolioSummary(scope: SupportScope) {
   const where = { customer: customerScope(scope) };
-  const [accounts, count] = await Promise.all([
-    prisma.customerAccount.findMany({
+  const [statusGroups, count] = await Promise.all([
+    prisma.customerAccount.groupBy({
+      by: ["status"],
       where,
-      select: { status: true, balance: true },
+      _count: { _all: true },
+      _sum: { balance: true },
     }),
     prisma.customer.count({ where: customerScope(scope) }),
   ]);
-  const statuses = new Map<string, { accounts: number; balance: number }>();
-  for (const account of accounts) {
-    const current = statuses.get(account.status) ?? { accounts: 0, balance: 0 };
-    current.accounts += 1;
-    current.balance += account.balance;
-    statuses.set(account.status, current);
-  }
+  const byStatus = statusGroups.map((group) => ({
+    status: group.status,
+    accounts: group._count._all,
+    balance: Number(group._sum.balance ?? 0),
+  }));
   return {
     customers: count,
-    totalAccounts: accounts.length,
-    outstandingBalance: accounts.reduce((sum, account) => sum + account.balance, 0),
-    byStatus: Array.from(statuses, ([status, totals]) => ({ status, ...totals })),
+    totalAccounts: byStatus.reduce((sum, item) => sum + item.accounts, 0),
+    outstandingBalance: byStatus.reduce((sum, item) => sum + item.balance, 0),
+    byStatus,
     sources: [{ label: "Accounts", href: "/accounts" }, { label: "Customers", href: "/customers" }],
+  };
+}
+
+export async function getNewCustomerSummary(period: string, scope: SupportScope) {
+  if (!["today", "this_week", "last_week", "this_month", "last_month"].includes(period)) {
+    throw new Error("Unsupported customer reporting period");
+  }
+  const { start, endExclusive } = supportPeriodRange(period);
+  const count = await prisma.customer.count({
+    where: {
+      ...customerScope(scope),
+      createdAt: { gte: start, lt: endExclusive },
+    },
+  });
+  return {
+    period: periodLabel(period),
+    newCustomers: count,
+    measure: "Customer records created during the selected period",
+    ...(isAdmin(scope) ? {} : { scope: "Customers assigned to the signed-in staff member" }),
+    sources: [{ label: "Customers", href: "/customers" }],
+  };
+}
+
+export async function getBusinessSnapshot(period: string, scope: SupportScope) {
+  if (!["today", "this_week", "last_week", "this_month", "last_month"].includes(period)) {
+    throw new Error("Unsupported business snapshot period");
+  }
+  const [growth, collections, deposits, portfolio] = await Promise.all([
+    getNewCustomerSummary(period, scope),
+    getCollectionSummary(period, "recorded_customer_payments", scope),
+    getCollectionSummary(period, "staff_deposits", scope),
+    getPortfolioSummary(scope),
+  ]);
+  const collectionTarget = collections.rows.reduce((sum, row) => sum + row.collectionTarget, 0);
+  return {
+    period: periodLabel(period),
+    newCustomers: growth.newCustomers,
+    recordedCustomerPayments: collections.total,
+    staffDeposits: deposits.total,
+    depositVariance: collections.total - deposits.total,
+    collectionTarget,
+    collectionTargetAttainmentPercent: collectionTarget > 0
+      ? collections.total / collectionTarget * 100
+      : null,
+    currentPortfolio: {
+      customers: portfolio.customers,
+      accounts: portfolio.totalAccounts,
+      outstandingBalance: portfolio.outstandingBalance,
+      byStatus: portfolio.byStatus,
+    },
+    note: "Customer and account status totals are current snapshots, not historical counts for the selected period. Recorded customer payments and staff deposits are separate measures. The target is expected collections on assigned unfinished accounts, excluding Closed and Cancelled accounts.",
+    sources: [
+      { label: "Reports", href: "/reports" },
+      { label: "Customers", href: "/customers" },
+      { label: "Accounts", href: "/accounts" },
+    ],
   };
 }
 
@@ -315,6 +371,14 @@ export async function runSupportTool(name: string, rawArguments: unknown, scope:
       throw new Error("Period and basis are required");
     }
     return getCollectionSummary(args.period, args.basis, scope);
+  }
+  if (name === "get_new_customer_summary") {
+    if (typeof args.period !== "string") throw new Error("Period is required");
+    return getNewCustomerSummary(args.period, scope);
+  }
+  if (name === "get_business_snapshot") {
+    if (typeof args.period !== "string") throw new Error("Period is required");
+    return getBusinessSnapshot(args.period, scope);
   }
   if (name === "get_portfolio_summary") return getPortfolioSummary(scope);
   if (name === "get_monthly_staff_performance") {

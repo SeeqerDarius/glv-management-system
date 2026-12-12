@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   BotIcon,
   Loader2Icon,
@@ -27,8 +27,64 @@ type AiSupportChatProps = {
 const starterPrompts = [
   "How do I record a payment?",
   "Why is a product in procurement?",
-  "Help me find a customer account",
+  "How many new customers do we have this month?",
+  "Give me a business snapshot for this month",
 ];
+
+function safeAssistantHref(href: string) {
+  if (!href.startsWith("/") || href.startsWith("//")) return null;
+  const path = new URL(href, "https://glv.invalid").pathname;
+  const allowedRoots = [
+    "/dashboard", "/customers", "/accounts", "/payments", "/products",
+    "/inventory", "/staff", "/activity", "/reports", "/settings",
+    "/credits", "/business", "/audit-logs", "/profile",
+  ];
+  return allowedRoots.some((root) => path === root || path.startsWith(`${root}/`)) ? href : null;
+}
+
+function renderInlineMarkdown(text: string, keyPrefix: string) {
+  const pattern = /(\*\*\*.+?\*\*\*|\*\*.+?\*\*|__.+?__|`.+?`|\*[^*\n]+\*|\[[^\]]+\]\(\/[^)\s]*\))/g;
+  return text.split(pattern).filter(Boolean).map((part, index) => {
+    const key = `${keyPrefix}-${index}`;
+    const link = /^\[([^\]]+)\]\((\/(?!\/)[^\s)]*)\)$/.exec(part);
+    const safeHref = link ? safeAssistantHref(link[2]) : null;
+    if (link && safeHref) {
+      return <a key={key} href={safeHref} className="text-green-800 underline decoration-green-700/40 underline-offset-2 hover:text-green-950">{link[1]}</a>;
+    }
+    if (part.startsWith("***") && part.endsWith("***")) {
+      return <strong key={key}><em>{part.slice(3, -3)}</em></strong>;
+    }
+    if ((part.startsWith("**") && part.endsWith("**")) || (part.startsWith("__") && part.endsWith("__"))) {
+      return <strong key={key}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return <code key={key} className="rounded bg-gray-200 px-1 py-0.5 text-[0.9em]">{part.slice(1, -1)}</code>;
+    }
+    if (part.startsWith("*") && part.endsWith("*")) {
+      return <em key={key}>{part.slice(1, -1)}</em>;
+    }
+    if (link) return <Fragment key={key}>{link[1]}</Fragment>;
+    return <Fragment key={key}>{part}</Fragment>;
+  });
+}
+
+function renderAssistantMarkdown(content: string) {
+  return content.split(/\r?\n/).map((line, index) => {
+    const key = `line-${index}`;
+    const heading = /^#{1,3}\s+(.+)$/.exec(line);
+    if (heading) {
+      return <p key={key} className="font-semibold text-gray-900">{renderInlineMarkdown(heading[1], key)}</p>;
+    }
+    const numbered = /^\s*(\d+)[.)]\s+(.+)$/.exec(line);
+    if (numbered) {
+      return <p key={key} className="pl-3">{numbered[1]}. {renderInlineMarkdown(numbered[2], key)}</p>;
+    }
+    const bullet = /^\s*[-*]\s+(.+)$/.exec(line);
+    if (bullet) return <p key={key} className="pl-3">• {renderInlineMarkdown(bullet[1], key)}</p>;
+    if (!line.trim()) return <div key={key} className="h-2" aria-hidden="true" />;
+    return <p key={key}>{renderInlineMarkdown(line, key)}</p>;
+  });
+}
 
 export function AiSupportChat({ userName, roleLabel }: AiSupportChatProps) {
   const [open, setOpen] = useState(false);
@@ -195,7 +251,9 @@ export function AiSupportChat({ userName, roleLabel }: AiSupportChatProps) {
                       : "bg-gray-50 text-gray-800"
                   }`}
                 >
-                  <p className="whitespace-pre-wrap">{message.content}</p>
+                  <div className="space-y-1 whitespace-pre-wrap">
+                    {message.role === "assistant" ? renderAssistantMarkdown(message.content) : message.content}
+                  </div>
                   {message.sources?.length ? (
                     <div className="mt-2 border-t border-gray-200 pt-2 text-xs text-gray-500">
                       <span className="font-medium">Sources:</span>{" "}

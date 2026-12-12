@@ -154,9 +154,17 @@ The first-login/password-reset loop was previously fixed. Do not regress it.
   Staff lookups are constrained server-side to their own staff profile and
   assigned customers; ADMIN and SUPER_ADMIN can ask for business-wide figures.
   It can answer GLV workflow questions and use read-only tools for customer
-  account balances/recent payments, collection and deposit summaries, and
-  portfolio totals. Answers show in-app source links and when live data was
-  checked. Conversations are private per user and expire after 90 days without
+  account balances/recent payments, new customer counts, combined business
+  snapshots, collection and deposit summaries, monthly staff performance, and
+  portfolio totals. Business snapshots distinguish recorded customer payments
+  from staff deposits and pair period results with current account status.
+  New-customer
+  counts use the customer record creation date for the requested period; staff
+  see only currently assigned customers. Answers show in-app source links and
+  when live data was checked. Assistant replies render common Markdown so
+  emphasis, lists, and approved internal links display as formatting instead
+  of raw Markdown markers.
+  Conversations are private per user and expire after 90 days without
   activity. See "AI Support Configuration" for data handling and setup.
 - The floating calculator widget has been removed. `components/calculator-widget.tsx`
   is deleted and the app shell no longer renders it. AI Support is now the only
@@ -359,10 +367,14 @@ The in-app assistant is scoped to GLV workflows and appears as a floating chat
 bubble on protected pages for signed-in staff and administrators. It helps with
 navigation, permissions, payments, accounts, products, procurement, staff
 workflows, reports, settings, and troubleshooting. Its approved live lookups
-cover customer accounts and recent payments, recorded customer collections,
-staff deposits, monthly staff performance, and account portfolio totals. STAFF lookups are restricted to
+cover customer accounts and recent payments, customer records created during
+supported periods, combined business snapshots, recorded customer collections,
+staff deposits, monthly staff performance, and account portfolio totals.
+New-customer counts use the
+customer record creation date, not the number of new product accounts. STAFF
+lookups are restricted to
 the signed-in user's linked staff profile and assigned customers. ADMIN and
-SUPER_ADMIN lookups are business-wide. The system executes only four named
+SUPER_ADMIN lookups are business-wide. The system executes only six named
 read-only tools; model-generated tool names or arguments outside the allowlist
 are rejected. The assistant cannot edit records, record payments, send SMS, or
 otherwise take business actions.
