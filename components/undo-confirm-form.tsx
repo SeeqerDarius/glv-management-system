@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { BodyPortal } from "@/components/body-portal";
 
 /**
  * Retracting is itself a change to financial records, so it asks once before
@@ -30,8 +30,8 @@ export function UndoConfirmForm({
   const [open, setOpen] = useState(false);
 
   const dialog = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-md rounded-lg border bg-white p-5 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/50 p-4">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-lg border bg-white p-5 shadow-xl">
         <h2 className="text-lg font-semibold text-gray-950">
           Retract this action?
         </h2>
@@ -82,9 +82,7 @@ export function UndoConfirmForm({
         containing block. The dialog only exists after a click, so it is never
         part of the server render and cannot mismatch on hydration.
       */}
-      {open && typeof document !== "undefined"
-        ? createPortal(dialog, document.body)
-        : null}
+      {open ? <BodyPortal>{dialog}</BodyPortal> : null}
     </>
   );
 }

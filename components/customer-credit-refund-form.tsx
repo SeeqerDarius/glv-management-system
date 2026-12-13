@@ -6,6 +6,7 @@ import { markCustomerCreditRefunded } from "@/actions/payments";
 import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { BodyPortal } from "@/components/body-portal";
 import { formatMoney } from "@/lib/accounts";
 
 type CustomerCreditRefundFormProps = {
@@ -34,8 +35,9 @@ export function CustomerCreditRefundForm({
       </button>
 
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-lg border bg-white p-5 shadow-xl">
+        <BodyPortal>
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/50 p-4">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-lg border bg-white p-5 shadow-xl">
             <h2 className="text-lg font-semibold text-gray-950">
               Mark credit refunded
             </h2>
@@ -73,6 +75,7 @@ export function CustomerCreditRefundForm({
             </form>
           </div>
         </div>
+        </BodyPortal>
       ) : null}
     </>
   );

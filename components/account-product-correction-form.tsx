@@ -8,6 +8,7 @@ import { ProductImagePreview } from "@/components/product-image-preview";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatMoney } from "@/lib/accounts";
+import { BodyPortal } from "@/components/body-portal";
 
 type ProductOption = {
   id: string;
@@ -66,8 +67,9 @@ export function AccountProductCorrectionForm({
       </button>
 
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-lg border bg-white p-5 shadow-xl">
+        <BodyPortal>
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/50 p-4">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-lg border bg-white p-5 shadow-xl">
             <h2 className="text-lg font-semibold text-gray-950">
               Correct account product
             </h2>
@@ -184,6 +186,7 @@ export function AccountProductCorrectionForm({
             </form>
           </div>
         </div>
+        </BodyPortal>
       ) : null}
     </>
   );

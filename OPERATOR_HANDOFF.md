@@ -53,6 +53,11 @@ without rediscovering the system from scratch.
   cloned a second scrollbar above every table from the app shell, driven by a
   `MutationObserver` on `document.body`; that is removed and should not come
   back. A tab strip hides its own bar via `.glv-tabs`.
+- Popup dialogs must render through a body-level portal, not inside page or
+  table containers. `.glv-main-content > div` uses a transform animation,
+  which makes nested `position: fixed` dialogs anchor to the page section and
+  appear outside the visible screen. Keep dialog panels within `100dvh` and
+  allow the panel itself to scroll when its content is taller than the screen.
 
 ## Verification Gates
 

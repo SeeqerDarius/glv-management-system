@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { PasswordInput } from "@/components/password-input";
+import { BodyPortal } from "@/components/body-portal";
 
 type ConfirmDeleteFormProps = {
   action: (formData: FormData) => void | Promise<void>;
@@ -62,8 +63,9 @@ export function ConfirmDeleteForm({
       </Button>
 
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-lg border bg-white p-5 shadow-xl">
+        <BodyPortal>
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/50 p-4">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-lg border bg-white p-5 shadow-xl">
             <h2 className="text-lg font-semibold text-gray-950">{title}</h2>
             <p className="mt-2 text-sm text-red-700">{warning}</p>
             {hasLinkedHistory ? (
@@ -128,6 +130,7 @@ export function ConfirmDeleteForm({
             </form>
           </div>
         </div>
+        </BodyPortal>
       ) : null}
     </>
   );

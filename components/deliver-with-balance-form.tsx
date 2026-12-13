@@ -6,6 +6,7 @@ import { PackageCheck } from "lucide-react";
 import { updateAccountDeliveryStatus } from "@/actions/accounts";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { BodyPortal } from "@/components/body-portal";
 
 type DeliverWithBalanceFormProps = {
   accountId: string;
@@ -44,8 +45,9 @@ export function DeliverWithBalanceForm({
       </Button>
 
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-lg border bg-white p-5 shadow-xl">
+        <BodyPortal>
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/50 p-4">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-lg border bg-white p-5 shadow-xl">
             <h2 className="text-lg font-semibold text-gray-950">
               Deliver before the plan is fully paid?
             </h2>
@@ -130,6 +132,7 @@ export function DeliverWithBalanceForm({
             </form>
           </div>
         </div>
+        </BodyPortal>
       ) : null}
     </>
   );

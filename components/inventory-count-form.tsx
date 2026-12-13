@@ -5,6 +5,7 @@ import { ClipboardCheck } from "lucide-react";
 import { correctStock } from "@/actions/inventory";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { BodyPortal } from "@/components/body-portal";
 
 type InventoryCountFormProps = {
   productId: string;
@@ -40,8 +41,9 @@ export function InventoryCountForm({
       </button>
 
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-lg border bg-white p-5 text-left shadow-xl">
+        <BodyPortal>
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/50 p-4">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-lg border bg-white p-5 text-left shadow-xl">
             <h2 className="text-lg font-semibold text-gray-950">
               What did you count?
             </h2>
@@ -98,6 +100,7 @@ export function InventoryCountForm({
             </form>
           </div>
         </div>
+        </BodyPortal>
       ) : null}
     </>
   );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
+import { BodyPortal } from "@/components/body-portal";
 import { ProductImage } from "@/components/product-image";
 import { cn } from "@/lib/utils";
 
@@ -58,7 +59,8 @@ export function ProductImagePreview({
       </button>
 
       {open ? (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4">
+        <BodyPortal>
+        <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/75 p-4">
           <button
             type="button"
             className="absolute inset-0 cursor-default"
@@ -89,6 +91,7 @@ export function ProductImagePreview({
             </div>
           </div>
         </div>
+        </BodyPortal>
       ) : null}
     </>
   );

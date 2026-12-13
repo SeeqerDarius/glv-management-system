@@ -6,6 +6,7 @@ import {
   PaymentForm,
   type PaymentAccountOption,
 } from "@/components/payment-form";
+import { BodyPortal } from "@/components/body-portal";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -78,12 +79,14 @@ export function PaymentModal({
         </DialogContent>
       </Dialog>
       {receiptNo ? (
+        <BodyPortal>
         <p
           role="status"
           className="fixed bottom-5 right-5 z-50 rounded-lg border border-lime-300 bg-lime-50 px-4 py-3 text-sm font-medium text-lime-950 shadow-lg"
         >
           Payment recorded. Receipt: {receiptNo}
         </p>
+        </BodyPortal>
       ) : null}
     </>
   );

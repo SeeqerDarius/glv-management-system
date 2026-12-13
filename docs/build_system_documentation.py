@@ -274,6 +274,7 @@ def build_body() -> str:
     ], [2100, 7260]))
 
     body.append(section("2. High-Level Architecture"))
+    body.append(para("Interactive popup dialogs are rendered in a portal at the document body so page transitions and table containers cannot shift them outside the viewport. Dialog panels are constrained to the visible screen height and scroll internally when their content is long."))
     body.append(code_block("""
     User Browser
        |

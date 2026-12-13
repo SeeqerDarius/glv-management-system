@@ -381,6 +381,8 @@ def build():
     for heading, body in [
         ("Accuracy before speed",
          "Confirm the customer, product account, amount, and payment date before submitting financial information. Use the confirmation summary before final payment recording."),
+        ("Open popups from any scroll position",
+         "Confirmation dialogs, forms, and image previews open centered in the visible screen even when launched from a lower section of a long list. If a dialog is taller than the screen, scroll inside the dialog to reach its remaining fields and buttons; the page behind it does not need to be scrolled to find the popup."),
         ("Use assigned ownership",
          "Customer and account reporting attributes collections to the staff member responsible for the customer. Keep staff assignments current so performance reports remain meaningful."),
         ("Reconcile collections and deposits",

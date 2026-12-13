@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { KeyRound, X } from "lucide-react";
+import { BodyPortal } from "@/components/body-portal";
 import {
   resetStaffPassword,
   type StaffPasswordResetState,
@@ -54,8 +55,9 @@ export function StaffPasswordResetForm({
       ) : null}
 
       {credentials ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 px-4 py-6">
-          <div className="w-full max-w-md rounded-lg border border-lime-300 bg-white p-5 text-left shadow-xl">
+        <BodyPortal>
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-gray-950/45 px-4 py-6">
+          <div className="max-h-[calc(100dvh-3rem)] w-full max-w-md overflow-y-auto rounded-lg border border-lime-300 bg-white p-5 text-left shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-lg font-semibold text-gray-950">
@@ -106,6 +108,7 @@ export function StaffPasswordResetForm({
             </button>
           </div>
         </div>
+        </BodyPortal>
       ) : null}
     </div>
   );

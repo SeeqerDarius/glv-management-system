@@ -10,6 +10,7 @@ import {
 import Link from "next/link";
 import { recordPayment, type PaymentFormState } from "@/actions/payments";
 import { ProductImagePreview } from "@/components/product-image-preview";
+import { BodyPortal } from "@/components/body-portal";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/accounts";
 import { todayDateInputValue } from "@/lib/date-rules";
@@ -289,8 +290,9 @@ export function PaymentForm({
       </div>
 
       {confirmOpen && selectedAccount ? (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-lg border bg-white p-5 shadow-xl">
+        <BodyPortal>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/50 p-4">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-lg border bg-white p-5 shadow-xl">
             <h2 className="text-lg font-semibold text-gray-950">
               Confirm Payment
             </h2>
@@ -375,6 +377,7 @@ export function PaymentForm({
             </div>
           </div>
         </div>
+        </BodyPortal>
       ) : null}
     </form>
   );
