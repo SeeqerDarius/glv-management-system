@@ -8,9 +8,9 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import { recordPayment, type PaymentFormState } from "@/actions/payments";
 import { ProductImagePreview } from "@/components/product-image-preview";
-import { BodyPortal } from "@/components/body-portal";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/accounts";
 import { todayDateInputValue } from "@/lib/date-rules";
@@ -64,6 +64,7 @@ export function PaymentForm({
     initialState
   );
   const formRef = useRef<HTMLFormElement>(null);
+  const skipConfirmationRef = useRef(false);
   const preselectedAccount = accounts.find(
     (account) => account.id === selectedAccountId
   );
@@ -115,21 +116,32 @@ export function PaymentForm({
   }, [onSuccess, state.success]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    if (confirmed) {
-      setConfirmed(false);
+    if (skipConfirmationRef.current) {
+      skipConfirmationRef.current = false;
       return;
     }
 
     event.preventDefault();
+    setConfirmed(false);
     setConfirmOpen(true);
   }
 
   function confirmPayment() {
+    if (pending || confirmed) return;
+    formRef.current
+      ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+      ?.focus({ preventScroll: true });
     setConfirmOpen(false);
     setConfirmed(true);
-    window.setTimeout(() => {
-      formRef.current?.requestSubmit();
-    }, 0);
+    skipConfirmationRef.current = true;
+    formRef.current?.requestSubmit();
+  }
+
+  function closeConfirmation() {
+    setConfirmOpen(false);
+    formRef.current
+      ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+      ?.focus({ preventScroll: true });
   }
 
   return (
@@ -289,13 +301,23 @@ export function PaymentForm({
         )}
       </div>
 
-      {confirmOpen && selectedAccount ? (
-        <BodyPortal>
-        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/50 p-4">
-          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-lg border bg-white p-5 shadow-xl">
-            <h2 className="text-lg font-semibold text-gray-950">
+      <DialogPrimitive.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
+        {confirmOpen && selectedAccount ? (
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="fixed inset-0 z-[59] bg-black/50" />
+            <DialogPrimitive.Content
+              onEscapeKeyDown={(event) => event.preventDefault()}
+              onInteractOutside={(event) => event.preventDefault()}
+              onCloseAutoFocus={(event) => event.preventDefault()}
+              className="fixed left-1/2 top-1/2 z-[60] grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border bg-white p-5 shadow-xl outline-none"
+            >
+            <DialogPrimitive.Title className="text-lg font-semibold text-gray-950">
               Confirm Payment
-            </h2>
+            </DialogPrimitive.Title>
+            <DialogPrimitive.Description className="sr-only">
+              Review the customer, account, amount, and payment method before
+              recording this payment.
+            </DialogPrimitive.Description>
             <div className="mt-4 grid gap-3 text-sm">
               <div className="flex justify-between gap-4">
                 <span className="text-gray-500">Customer</span>
@@ -363,7 +385,7 @@ export function PaymentForm({
                 type="button"
                 variant="outline"
                 disabled={pending || confirmed}
-                onClick={() => setConfirmOpen(false)}
+                onClick={closeConfirmation}
               >
                 Cancel
               </Button>
@@ -375,10 +397,10 @@ export function PaymentForm({
                 {pending || confirmed ? "Submitting..." : "Confirm Payment"}
               </Button>
             </div>
-          </div>
-        </div>
-        </BodyPortal>
-      ) : null}
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        ) : null}
+      </DialogPrimitive.Root>
     </form>
   );
 }

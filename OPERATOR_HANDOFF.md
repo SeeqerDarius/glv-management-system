@@ -58,6 +58,8 @@ without rediscovering the system from scratch.
   which makes nested `position: fixed` dialogs anchor to the page section and
   appear outside the visible screen. Keep dialog panels within `100dvh` and
   allow the panel itself to scroll when its content is taller than the screen.
+  When a popup opens, move focus into it with `preventScroll` so mobile browsers
+  do not leave focus on an underlying select and shift the viewport.
 
 ## Verification Gates
 
