@@ -11,17 +11,20 @@ import {
 } from "../lib/ai-support-data";
 
 test("staff data scope is limited to the linked staff profile", () => {
-  assert.deepEqual(supportCustomerWhere({ role: "STAFF", staffId: "staff-1" }), {
+  assert.deepEqual(supportCustomerWhere({ role: "STAFF", staffId: "staff-1", permissions: [] }), {
     staffId: "staff-1",
   });
-  assert.deepEqual(supportCustomerWhere({ role: "STAFF", staffId: null }), {
+  assert.deepEqual(supportCustomerWhere({ role: "STAFF", staffId: null, permissions: [] }), {
     id: "__no_staff_profile__",
   });
 });
 
-test("admin roles receive business-wide customer scope", () => {
-  assert.deepEqual(supportCustomerWhere({ role: "ADMIN", staffId: "staff-1" }), {});
-  assert.deepEqual(supportCustomerWhere({ role: "SUPER_ADMIN", staffId: null }), {});
+test("admin data scope follows explicit grants while Super Admin has full scope", () => {
+  assert.deepEqual(supportCustomerWhere({ role: "ADMIN", staffId: "staff-1", permissions: [] }, "MANAGE_CUSTOMERS"), {
+    staffId: "staff-1",
+  });
+  assert.deepEqual(supportCustomerWhere({ role: "ADMIN", staffId: "staff-1", permissions: ["MANAGE_CUSTOMERS"] }, "MANAGE_CUSTOMERS"), {});
+  assert.deepEqual(supportCustomerWhere({ role: "SUPER_ADMIN", staffId: null, permissions: [] }, "MANAGE_CUSTOMERS"), {});
 });
 
 test("period ranges follow Ghana dates and begin at midnight", () => {

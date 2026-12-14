@@ -11,7 +11,7 @@ import { StaffPasswordResetForm } from "@/components/staff-password-reset-form";
 import { formatMoney } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { hasPermission, isAdminRole, isSuperAdminRole } from "@/lib/roles";
+import { hasPermission, isSuperAdminRole } from "@/lib/roles";
 
 const onlineWindowMs = 5 * 60 * 1000;
 
@@ -109,9 +109,7 @@ type StaffRow = StaffListItem & {
 export default async function StaffPage({ searchParams }: StaffPageProps) {
   const { q, sort, error, deleted } = await searchParams;
   const session = await auth();
-  const canViewStaff =
-    isAdminRole(session?.user?.role) ||
-    hasPermission(
+  const canViewStaff = hasPermission(
       session?.user?.role,
       session?.user?.permissions,
       UserPermission.VIEW_STAFF

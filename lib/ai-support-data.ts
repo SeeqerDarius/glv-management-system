@@ -7,6 +7,7 @@ export type SupportSource = { label: string; href: string };
 export type SupportScope = {
   role: string;
   staffId: string | null;
+  permissions: string[];
 };
 
 const BUSINESS_TIME_ZONE = "Africa/Accra";
@@ -75,17 +76,17 @@ function periodLabel(period: string) {
   } as Record<string, string>)[period] ?? period;
 }
 
-function isAdmin(scope: SupportScope) {
-  return scope.role === "ADMIN" || scope.role === "SUPER_ADMIN";
+function hasPermission(scope: SupportScope, ...permissions: string[]) {
+  return scope.role === "SUPER_ADMIN" || permissions.some((permission) => scope.permissions.includes(permission));
 }
 
-export function supportCustomerWhere(scope: SupportScope) {
-  if (isAdmin(scope)) return {};
+export function supportCustomerWhere(scope: SupportScope, ...permissions: string[]) {
+  if (scope.role === "SUPER_ADMIN" || (permissions.length > 0 && hasPermission(scope, ...permissions))) return {};
   return scope.staffId ? { staffId: scope.staffId } : { id: "__no_staff_profile__" };
 }
 
-function customerScope(scope: SupportScope) {
-  return supportCustomerWhere(scope);
+function customerScope(scope: SupportScope, ...permissions: string[]) {
+  return supportCustomerWhere(scope, ...permissions);
 }
 
 export async function searchCustomerAccounts(identifier: string, scope: SupportScope) {
@@ -94,7 +95,7 @@ export async function searchCustomerAccounts(identifier: string, scope: SupportS
 
   const customers = await prisma.customer.findMany({
     where: {
-      ...customerScope(scope),
+      ...customerScope(scope, "MANAGE_CUSTOMERS", "MANAGE_ACCOUNTS"),
       OR: [
         { customerId: { equals: value, mode: "insensitive" } },
         { fullName: { contains: value, mode: "insensitive" } },
@@ -167,19 +168,19 @@ export async function getCollectionSummary(
     throw new Error("Unsupported collection basis");
   }
   const { start, endExclusive } = supportPeriodRange(period);
-  const admin = isAdmin(scope);
+  const canViewAllCollections = hasPermission(scope, "VIEW_REPORTS", "MANAGE_PAYMENTS");
   const staff = scope.staffId
     ? await prisma.staff.findMany({
-        where: admin ? {} : { id: scope.staffId },
+        where: canViewAllCollections ? {} : { id: scope.staffId },
         orderBy: { code: "asc" },
         select: { id: true, code: true, fullName: true },
       })
     : [];
 
-  const assignedAccounts = scope.staffId || admin
+  const assignedAccounts = scope.staffId || canViewAllCollections
     ? await prisma.customerAccount.findMany({
         where: {
-          customer: admin ? {} : { staffId: scope.staffId || "__no_staff_profile__" },
+          customer: canViewAllCollections ? {} : { staffId: scope.staffId || "__no_staff_profile__" },
           status: { notIn: [AccountStatus.CANCELLED, AccountStatus.CLOSED] },
           startDate: { lt: endExclusive },
           balance: { gt: 0 },
@@ -202,7 +203,7 @@ export async function getCollectionSummary(
       by: ["staffId"],
       where: {
         depositDate: { gte: start, lt: endExclusive },
-        ...(admin ? {} : { staffId: scope.staffId || "__no_staff_profile__" }),
+        ...(canViewAllCollections ? {} : { staffId: scope.staffId || "__no_staff_profile__" }),
       },
       _sum: { amount: true },
     });
@@ -212,7 +213,7 @@ export async function getCollectionSummary(
       by: ["accountId"],
       where: {
         paymentDate: { gte: start, lt: endExclusive },
-        account: { customer: admin ? {} : { staffId: scope.staffId || "__no_staff_profile__" } },
+        account: { customer: canViewAllCollections ? {} : { staffId: scope.staffId || "__no_staff_profile__" } },
       },
       _sum: { amount: true },
     });
@@ -251,7 +252,7 @@ export async function getCollectionSummary(
 }
 
 export async function getPortfolioSummary(scope: SupportScope) {
-  const where = { customer: customerScope(scope) };
+  const where = { customer: customerScope(scope, "MANAGE_ACCOUNTS", "MANAGE_CUSTOMERS") };
   const [statusGroups, count] = await Promise.all([
     prisma.customerAccount.groupBy({
       by: ["status"],
@@ -259,7 +260,7 @@ export async function getPortfolioSummary(scope: SupportScope) {
       _count: { _all: true },
       _sum: { balance: true },
     }),
-    prisma.customer.count({ where: customerScope(scope) }),
+    prisma.customer.count({ where: customerScope(scope, "MANAGE_ACCOUNTS", "MANAGE_CUSTOMERS") }),
   ]);
   const byStatus = statusGroups.map((group) => ({
     status: group.status,
@@ -282,7 +283,7 @@ export async function getNewCustomerSummary(period: string, scope: SupportScope)
   const { start, endExclusive } = supportPeriodRange(period);
   const count = await prisma.customer.count({
     where: {
-      ...customerScope(scope),
+      ...customerScope(scope, "MANAGE_CUSTOMERS"),
       createdAt: { gte: start, lt: endExclusive },
     },
   });
@@ -290,7 +291,7 @@ export async function getNewCustomerSummary(period: string, scope: SupportScope)
     period: periodLabel(period),
     newCustomers: count,
     measure: "Customer records created during the selected period",
-    ...(isAdmin(scope) ? {} : { scope: "Customers assigned to the signed-in staff member" }),
+    ...(!hasPermission(scope, "MANAGE_CUSTOMERS") ? { scope: "Customers assigned to the signed-in staff member" } : {}),
     sources: [{ label: "Customers", href: "/customers" }],
   };
 }
@@ -333,11 +334,12 @@ export async function getBusinessSnapshot(period: string, scope: SupportScope) {
 
 export async function getMonthlyPerformance(month: string, scope: SupportScope) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Month must use YYYY-MM format");
-  if (!isAdmin(scope) && !scope.staffId) {
+  const canViewAllStaffPerformance = hasPermission(scope, "VIEW_REPORTS");
+  if (!canViewAllStaffPerformance && !scope.staffId) {
     return { rows: [], note: "No staff profile is linked to this login.", sources: [] as SupportSource[] };
   }
   const [year, monthNumber] = month.split("-").map(Number);
-  const report = await getMonthlyStaffPerformanceReport(new Date(year, monthNumber - 1, 1), isAdmin(scope) ? undefined : scope.staffId!);
+  const report = await getMonthlyStaffPerformanceReport(new Date(year, monthNumber - 1, 1), canViewAllStaffPerformance ? undefined : scope.staffId!);
   const rows = report.rows.map((row) => ({
     staffCode: row.staffCode,
     staffName: row.staffName,
@@ -346,7 +348,7 @@ export async function getMonthlyPerformance(month: string, scope: SupportScope) 
     targetAttainmentPercent: row.monthlyTarget > 0 ? row.monthlyDeposits / row.monthlyTarget * 100 : null,
     activeAccounts: row.activeAccounts,
     newActiveAccounts: row.newActiveAccounts,
-    ...(isAdmin(scope) ? { rank: row.rank } : {}),
+    ...(canViewAllStaffPerformance ? { rank: row.rank } : {}),
   }));
   return {
     month,

@@ -58,7 +58,7 @@ import {
   getWeeklyStaffPerformanceReport,
 } from "@/lib/reports";
 import { getMonthlyStaffPerformanceReport } from "@/lib/monthly-staff-performance";
-import { hasPermission, isAdminRole } from "@/lib/roles";
+import { hasPermission, isSuperAdminRole } from "@/lib/roles";
 import { salaryMonthInputValue } from "@/lib/salary-periods";
 
 export const dynamic = "force-dynamic";
@@ -165,9 +165,7 @@ export default async function ReportsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const session = await auth();
-  const canViewReports =
-    isAdminRole(session?.user?.role) ||
-    hasPermission(
+  const canViewReports = hasPermission(
       session?.user?.role,
       session?.user?.permissions,
       UserPermission.VIEW_REPORTS
@@ -222,7 +220,7 @@ export default async function ReportsPage({
     );
   }
 
-  const isAdmin = isAdminRole(session?.user?.role);
+  const isAdmin = isSuperAdminRole(session?.user?.role);
   const undoableActions = isAdmin
     ? await listUndoableActions({
         entities: ["StaffDeposit", "StaffSalaryPayment"],

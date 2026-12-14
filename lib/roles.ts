@@ -13,5 +13,7 @@ export function hasPermission(
   permissions: UserPermission[] | null | undefined,
   permission: UserPermission
 ) {
-  return isAdminRole(role) || Boolean(permissions?.includes(permission));
+  // Admin is a role label, not a blanket grant. Only Super Admin bypasses the
+  // permission list; Admin and Staff must hold the specific permission.
+  return isSuperAdminRole(role) || Boolean(permissions?.includes(permission));
 }

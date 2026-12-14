@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminRole } from "@/lib/roles";
+import { isSuperAdminRole } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +66,7 @@ function queryHref(params: URLSearchParams, changes: Record<string, string | nul
 
 export default async function SmsHistoryPage({ searchParams }: SmsHistoryPageProps) {
   const session = await auth();
-  if (!session?.user || !isAdminRole(session.user.role)) redirect("/dashboard");
+  if (!session?.user || !isSuperAdminRole(session.user.role)) redirect("/dashboard");
 
   const params = await searchParams;
   const query = params.q?.trim() ?? "";

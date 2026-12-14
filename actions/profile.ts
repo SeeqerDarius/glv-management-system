@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminRole, isSuperAdminRole } from "@/lib/roles";
+import { isSuperAdminRole } from "@/lib/roles";
 
 export type ProfileFormState = {
   error?: string;
@@ -121,7 +121,7 @@ export async function updateMyProfile(
     return { error: "Profile was not found." };
   }
 
-  const canUpdatePosition = isAdminRole(session.user.role);
+  const canUpdatePosition = isSuperAdminRole(session.user.role);
   const position = canUpdatePosition
     ? submittedPosition
     : (user.staff?.position ?? "");

@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { isAdminRole } from "@/lib/roles";
+import { isSuperAdminRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { isFutureDate } from "@/lib/date-rules";
 
 async function requireAdmin() {
   const session = await auth();
-  if (!session?.user?.id || !isAdminRole(session.user.role)) throw new Error("Unauthorized");
+  if (!session?.user?.id || !isSuperAdminRole(session.user.role)) throw new Error("Unauthorized");
   return session.user.id;
 }
 

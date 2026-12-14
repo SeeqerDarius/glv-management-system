@@ -13,7 +13,7 @@ import { getInventoryMovements } from "@/lib/inventory";
 import { prisma } from "@/lib/prisma";
 import { getProcurementDemand } from "@/lib/procurement";
 import { ProductCategoryBadge } from "@/lib/product-categories";
-import { hasPermission, isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 
 type InventoryProductPageProps = {
   params: Promise<{ productId: string }>;
@@ -23,9 +23,7 @@ export default async function InventoryProductPage({
   params,
 }: InventoryProductPageProps) {
   const session = await auth();
-  const canManageProducts =
-    isAdminRole(session?.user?.role) ||
-    hasPermission(
+  const canManageProducts = hasPermission(
       session?.user?.role,
       session?.user?.permissions,
       UserPermission.MANAGE_PRODUCTS

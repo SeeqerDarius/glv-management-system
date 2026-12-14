@@ -298,6 +298,7 @@ export function AppShell({ children, user, brand }: {
         </div>
         <DashboardNav
           isAdmin={isAdmin}
+          isSuperAdmin={user.role === "SUPER_ADMIN"}
           permissions={user.permissions}
           attention={attention}
           onNavigate={dismissAttention}

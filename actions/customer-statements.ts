@@ -1,11 +1,12 @@
 "use server";
 
 import { after } from "next/server";
+import { UserPermission } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 import { smsProviderConfigured } from "@/lib/sms-provider";
 import { CUSTOMER_ACCOUNT_BALANCE_SUMMARY_TYPE, CUSTOMER_ACCOUNT_STATEMENT_TYPE, dispatchDueSms } from "@/lib/sms-notifications";
 import { normalizeSmsPhone } from "@/lib/sms-rules";
@@ -20,7 +21,7 @@ function clean(value: FormDataEntryValue | null) {
 export async function sendAccountStatementSms(formData: FormData) {
   const session = await auth();
   const userId = session?.user?.id;
-  if (!userId || !isAdminRole(session.user.role)) throw new Error("Unauthorized");
+  if (!userId || !hasPermission(session.user.role, session.user.permissions, UserPermission.MANAGE_ACCOUNTS)) throw new Error("Unauthorized");
 
   const accountId = clean(formData.get("accountId"));
   const idempotencyKey = clean(formData.get("idempotencyKey"));

@@ -1,11 +1,12 @@
 "use server";
 
 import { after } from "next/server";
+import { UserPermission } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 import { smsProviderConfigured } from "@/lib/sms-provider";
 import {
   CUSTOMER_CUSTOM_MESSAGE_TYPE,
@@ -16,7 +17,7 @@ import {
 export async function sendCustomCustomerSms(formData: FormData) {
   const session = await auth();
   const userId = session?.user?.id;
-  if (!userId || !isAdminRole(session.user.role)) throw new Error("Unauthorized");
+  if (!userId || !hasPermission(session.user.role, session.user.permissions, UserPermission.MANAGE_CUSTOMERS)) throw new Error("Unauthorized");
 
   const customerId = String(formData.get("customerId") ?? "").trim();
   const body = String(formData.get("body") ?? "").trim();

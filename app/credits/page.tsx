@@ -15,7 +15,7 @@ import { UndoNotice, UndoPanel } from "@/components/undo-panel";
 import { listUndoableActions } from "@/lib/undo";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { hasPermission, isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 const creditSortOptions = [
@@ -74,9 +74,7 @@ export default async function CreditsPage({
 }) {
   const query = await searchParams;
   const session = await auth();
-  const canManageCredits =
-    isAdminRole(session?.user?.role) ||
-    hasPermission(
+  const canManageCredits = hasPermission(
       session?.user?.role,
       session?.user?.permissions,
       UserPermission.MANAGE_PAYMENTS

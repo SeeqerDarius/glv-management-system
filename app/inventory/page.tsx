@@ -17,7 +17,7 @@ import { formatMoney } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { getInventory, getInventoryMovements } from "@/lib/inventory";
 import { ProductCategoryBadge } from "@/lib/product-categories";
-import { hasPermission, isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 
 type InventoryPageProps = {
   searchParams: Promise<{
@@ -48,9 +48,7 @@ export default async function InventoryPage({
   searchParams,
 }: InventoryPageProps) {
   const session = await auth();
-  const canManageProducts =
-    isAdminRole(session?.user?.role) ||
-    hasPermission(
+  const canManageProducts = hasPermission(
       session?.user?.role,
       session?.user?.permissions,
       UserPermission.MANAGE_PRODUCTS

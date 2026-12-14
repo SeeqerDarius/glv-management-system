@@ -7,7 +7,7 @@ import { ProfilePasswordForm } from "@/components/profile-password-form";
 import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminRole, isSuperAdminRole } from "@/lib/roles";
+import { isSuperAdminRole } from "@/lib/roles";
 
 type ProfilePageProps = {
   searchParams: Promise<{
@@ -91,7 +91,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
       <ProfileForm
         action={updateMyProfile}
         user={user}
-        canEditPosition={isAdminRole(session.user.role)}
+        canEditPosition={isSuperAdminRole(session.user.role)}
       />
 
       <ProfilePasswordForm />

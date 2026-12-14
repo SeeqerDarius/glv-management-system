@@ -10,7 +10,7 @@ import { formatMoney } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { getBusinessManagementOverview } from "@/lib/business-management";
 import { todayDateInputValue } from "@/lib/date-rules";
-import { isAdminRole } from "@/lib/roles";
+import { isSuperAdminRole } from "@/lib/roles";
 import { salaryMonthInputValue } from "@/lib/salary-periods";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ function Status({ value }: { value: string }) {
 
 export default async function BusinessManagementPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; salaryError?: string; expenseFrom?: string; expenseTo?: string; editExpense?: string }> }) {
   const session = await auth();
-  if (!session?.user || !isAdminRole(session.user.role)) redirect("/dashboard");
+  if (!session?.user || !isSuperAdminRole(session.user.role)) redirect("/dashboard");
   const params = await searchParams;
   const expenseFrom = params.expenseFrom && /^\d{4}-\d{2}-\d{2}$/.test(params.expenseFrom) ? new Date(`${params.expenseFrom}T00:00:00`) : undefined;
   const expenseTo = params.expenseTo && /^\d{4}-\d{2}-\d{2}$/.test(params.expenseTo) ? new Date(`${params.expenseTo}T00:00:00`) : undefined;

@@ -20,7 +20,7 @@ import { auth } from "@/lib/auth";
 import { ProductCategoryBadge } from "@/lib/product-categories";
 import { getProcurementList } from "@/lib/procurement";
 import { prisma } from "@/lib/prisma";
-import { hasPermission, isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 
 type ProductsPageProps = {
   searchParams: Promise<{
@@ -68,9 +68,7 @@ function percent(value: number) {
 
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
   const session = await auth();
-  const canManageProducts =
-    isAdminRole(session?.user?.role) ||
-    hasPermission(
+  const canManageProducts = hasPermission(
       session?.user?.role,
       session?.user?.permissions,
       UserPermission.MANAGE_PRODUCTS

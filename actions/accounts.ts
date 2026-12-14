@@ -33,7 +33,7 @@ import {
   INVENTORY_REASONS,
   recordInventoryMovement,
 } from "@/lib/inventory";
-import { hasPermission, isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 import { verifyAdminDeleteConfirmation } from "@/lib/admin-delete";
 import { isFutureDate } from "@/lib/date-rules";
 import { createAccountDocument } from "@/lib/customer-documents";
@@ -81,7 +81,7 @@ async function requireUser() {
 async function requireAdmin() {
   const user = await requireUser();
 
-  if (!isAdminRole(user.role)) {
+  if (!hasPermission(user.role, user.permissions, UserPermission.MANAGE_ACCOUNTS)) {
     throw new Error("Unauthorized");
   }
 
@@ -708,7 +708,6 @@ export async function updateAccountDeliveryStatus(formData: FormData): Promise<v
   }
 
   const canManageAccount =
-    isAdminRole(user.role) ||
     hasPermission(user.role, user.permissions, UserPermission.MANAGE_ACCOUNTS) ||
     (user.role === UserRole.STAFF && account.customer.staffId === user.staffId);
 
@@ -729,13 +728,13 @@ export async function updateAccountDeliveryStatus(formData: FormData): Promise<v
   if (
     nextStatus === DeliveryStatus.PENDING &&
     isArchived &&
-    !isAdminRole(user.role)
+    !hasPermission(user.role, user.permissions, UserPermission.MANAGE_ACCOUNTS)
   ) {
     redirect(`/accounts/${account.id}?error=delivery-archived-requires-admin`);
   }
 
   if (pastHandover) {
-    if (!isAdminRole(user.role)) {
+    if (!hasPermission(user.role, user.permissions, UserPermission.MANAGE_ACCOUNTS)) {
       redirect(`/accounts/${account.id}?error=delivery-past-requires-admin`);
     }
 
@@ -753,7 +752,7 @@ export async function updateAccountDeliveryStatus(formData: FormData): Promise<v
 
     // Writing off the remaining balance is an owner-level call, so only admins
     // may release a product before it is paid for.
-    if (!isAdminRole(user.role)) {
+    if (!hasPermission(user.role, user.permissions, UserPermission.MANAGE_ACCOUNTS)) {
       redirect(`/accounts/${account.id}?error=delivery-requires-admin`);
     }
 

@@ -19,7 +19,7 @@ import {
 } from "@/lib/payment-recording";
 import { prisma } from "@/lib/prisma";
 import { verifyAdminDeleteConfirmation } from "@/lib/admin-delete";
-import { hasPermission, isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 import { getSettings } from "@/lib/settings";
 import { minimumInitialDepositError } from "@/lib/business-rules";
 import { isFutureDate } from "@/lib/date-rules";
@@ -66,7 +66,7 @@ async function requireUser() {
 async function requireAdmin() {
   const user = await requireUser();
 
-  if (!isAdminRole(user.role)) {
+  if (!hasPermission(user.role, user.permissions, UserPermission.MANAGE_PAYMENTS)) {
     throw new Error("Unauthorized");
   }
 

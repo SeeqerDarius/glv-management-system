@@ -3,7 +3,7 @@ import { AccountStatus, Prisma, UserPermission, UserRole } from "@prisma/client"
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getCurrentWeekRange } from "@/lib/reports";
-import { hasPermission, isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 import { buildWeeklyReportWorkbook } from "@/lib/weekly-excel-report";
 import { prisma } from "@/lib/prisma";
 import { getMonthlyStaffPerformanceReport } from "@/lib/monthly-staff-performance";
@@ -25,17 +25,14 @@ function resolveReportDate(weekParam: string | null) {
 
 export async function GET(request: NextRequest) {
   const session = await auth();
-  const canViewReports =
-    isAdminRole(session?.user?.role) ||
-    hasPermission(
+  const canViewReports = hasPermission(
       session?.user?.role,
       session?.user?.permissions,
       UserPermission.VIEW_REPORTS
     );
 
   const requestedKind = request.nextUrl.searchParams.get("kind");
-  const canExportCustomers = isAdminRole(session?.user?.role) ||
-    session?.user?.role === UserRole.STAFF ||
+  const canExportCustomers = session?.user?.role === UserRole.STAFF ||
     hasPermission(session?.user?.role, session?.user?.permissions, UserPermission.MANAGE_CUSTOMERS);
   if (!session?.user?.id || (requestedKind === "customers" ? !canExportCustomers : !canViewReports)) {
     return NextResponse.json(

@@ -337,18 +337,18 @@ def build_body() -> str:
     ], [1700, 3300, 4360]))
 
     body.append(section("4. Roles, Permissions, and Authentication"))
-    body.append(para("Authentication uses Auth.js v5 credentials flow. Route authorization is centralized in the Auth.js authorized callback. Users with mustChangePassword are redirected to /change-password until they complete the first-login reset. Staff are limited to operational routes unless granted explicit permissions."))
+    body.append(para("Authentication uses Auth.js v5 credentials flow. Route authorization is centralized in the Auth.js authorized callback, with permission checks repeated in server pages, APIs and server actions. Users with mustChangePassword are redirected to /change-password until they complete the first-login reset. Admin and Staff accounts receive only explicitly assigned module permissions; only Super Admin bypasses the permission list. GLV AI Support applies the same grants to its data tools."))
     body.append(table([
         ["Role / permission", "Access pattern"],
         ["SUPER_ADMIN", "Full administrative role. Treated as admin throughout the UI and server checks."],
-        ["ADMIN", "Administrative access, including settings and privileged modules."],
+        ["ADMIN", "Only the checked module permissions on the user account; role name alone grants no module access. VIEW_REPORTS is read-only. Business Management, SMS History and staff administration are Super Admin only."],
         ["STAFF", "Operational access to dashboard, activity, assigned customers/accounts/payments, and change-password."],
         ["MANAGE_CUSTOMERS", "Allows broader customer management beyond assigned staff ownership."],
-        ["MANAGE_ACCOUNTS", "Allows account creation/correction/delivery operations beyond assigned ownership. Delivering before a plan is fully paid additionally requires an admin role."],
+        ["MANAGE_ACCOUNTS", "Allows account creation/correction/delivery operations beyond assigned ownership. Delivering before a plan is fully paid additionally requires Super Admin authority."],
         ["MANAGE_PAYMENTS", "Allows payment management, credits/refunds, and privileged payment workflows."],
-        ["VIEW_REPORTS", "Allows access to reports and weekly export."],
+        ["VIEW_REPORTS", "Allows read-only report access and weekly export. Salary/deposit mutations and undo in Reports are Super Admin only."],
         ["MANAGE_PRODUCTS", "Allows product catalog access, the procurement module, and the inventory module (receiving stock and correcting counts)."],
-        ["MANAGE_STAFF", "Allows staff records, applications, salaries, and password resets."],
+        ["MANAGE_STAFF", "Legacy permission value. Staff administration, applications, salary changes, and password resets are Super Admin only."],
         ["VIEW_AUDIT_LOGS", "Allows read-only audit log access."],
     ], [2300, 7060]))
     body.append(code_block("""
@@ -526,7 +526,7 @@ def build_body() -> str:
         ["Capability", "Details"],
         ["Staff list/detail", "Shows staff code, contact info, active status, assigned customers, and operational work."],
         ["Applications", "Admin queue for public signup requests with approve/reject outcomes."],
-        ["Permissions", "Granular permissions can expand staff access to admin sections without changing role to admin."],
+        ["Permissions", "Explicit module permissions control access for both Admin and Staff accounts. Super Admin alone receives the full permission bypass."],
         ["Salary", "Monthly salary stored on Staff; salary payment records support report balances and payroll summaries."],
         ["Password reset", "Admin reset produces temporary credentials and can require password change."],
         ["Deletion/deactivation", "Destructive staff operations are admin-gated and protected by confirmation logic where applicable."],

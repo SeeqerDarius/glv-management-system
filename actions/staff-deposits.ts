@@ -7,7 +7,7 @@ import { auth } from "@/lib/auth";
 import { verifyAdminDeleteConfirmation } from "@/lib/admin-delete";
 import { isFutureDate } from "@/lib/date-rules";
 import { prisma } from "@/lib/prisma";
-import { isAdminRole } from "@/lib/roles";
+import { isSuperAdminRole } from "@/lib/roles";
 import { recordReversibleAction } from "@/lib/undo";
 import { formatMoney } from "@/lib/accounts";
 import { dispatchDueSms, queueWeeklyCustomerSummarySms, queueWeeklyStaffPerformanceSms } from "@/lib/sms-notifications";
@@ -19,7 +19,7 @@ import {
 
 async function requireAdmin() {
   const session = await auth();
-  if (!session?.user?.id || !isAdminRole(session.user.role)) {
+  if (!session?.user?.id || !isSuperAdminRole(session.user.role)) {
     throw new Error("Unauthorized");
   }
   return { id: session.user.id };

@@ -87,6 +87,27 @@ generated `.next/dev` folder inside this project and rerun the build.
 
 ## Authentication Guardrails
 
+### Role and module permissions
+
+- `SUPER_ADMIN` has full access. `ADMIN` and `STAFF` receive only the explicit
+  `UserPermission` grants on their user record. `hasPermission()` bypasses the
+  grant list only for `SUPER_ADMIN`.
+- The Staff edit permissions apply to both Admin and Staff login accounts. A
+  checked permission allows that module; an unchecked permission must deny its
+  sidebar link, direct route, API/export endpoint, and server action.
+- `VIEW_REPORTS` is read-only. Salary/deposit entry, deletion and undo controls
+  in Reports are Super Admin only. `VIEW_AUDIT_LOGS` is required to open audit
+  logs. Business Management and SMS History are Super Admin only because they
+  do not have separate module grants.
+- GLV AI Support uses the same permission boundary for its data tools. Admin
+  users without a relevant grant receive only staff-assigned customer data;
+  broad collection and ranking data requires `VIEW_REPORTS` or
+  `MANAGE_PAYMENTS` as appropriate.
+- Keep the route checks in `lib/auth.config.ts`, page-level data checks, and
+  server-action permission checks aligned. Hiding a link is never authorization.
+- The Auth.js session refreshes role and permissions from the database. After a
+  grant changes, a fresh request should use the current database permissions.
+
 The first-login/password-reset loop was previously fixed. Do not regress it.
 
 - `app/api/change-password/route.ts` must update `mustChangePassword` to `false`.

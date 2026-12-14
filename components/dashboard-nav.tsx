@@ -25,14 +25,14 @@ import { cn } from "@/lib/utils";
 const navigation = [
   { href: "/dashboard", label: "Dashboard", icon: HouseIcon },
   { href: "/activity", label: "Activity", icon: ChartSplineIcon },
-  { href: "/customers", label: "Customers", icon: UserRoundIcon },
-  { href: "/accounts", label: "Accounts", icon: WalletCardsIcon },
-  { href: "/payments", label: "Payments", icon: HandCoinsIcon },
+  { href: "/customers", label: "Customers", icon: UserRoundIcon, permission: UserPermission.MANAGE_CUSTOMERS, adminSection: true, staffDefault: true },
+  { href: "/accounts", label: "Accounts", icon: WalletCardsIcon, permission: UserPermission.MANAGE_ACCOUNTS, adminSection: true, staffDefault: true },
+  { href: "/payments", label: "Payments", icon: HandCoinsIcon, permission: UserPermission.MANAGE_PAYMENTS, adminSection: true, staffDefault: true },
   { href: "/profile", label: "My Profile", icon: UserRoundIcon },
   { href: "/products", label: "Products", icon: PackageIcon, permission: UserPermission.MANAGE_PRODUCTS, adminSection: true },
   { href: "/inventory", label: "Inventory", icon: PackageOpenIcon, permission: UserPermission.MANAGE_PRODUCTS, adminSection: true },
   { href: "/staff", label: "Staff", icon: UsersIcon, permission: UserPermission.VIEW_STAFF, adminSection: true },
-  { href: "/business", label: "Business Management", icon: BriefcaseBusinessIcon, adminOnly: true, adminSection: true },
+  { href: "/business", label: "Business Management", icon: BriefcaseBusinessIcon, adminOnly: true, superAdminOnly: true, adminSection: true },
   {
     href: "/credits",
     label: "Credits & Refunds",
@@ -42,7 +42,7 @@ const navigation = [
   },
   { href: "/reports", label: "Reports", icon: ChartNoAxesCombinedIcon, permission: UserPermission.VIEW_REPORTS, adminSection: true },
   { href: "/audit-logs", label: "Audit Logs", icon: ScrollTextIcon, permission: UserPermission.VIEW_AUDIT_LOGS, adminSection: true },
-  { href: "/settings/sms/history", label: "SMS History", icon: MessageSquareTextIcon, adminOnly: true, adminSection: true },
+  { href: "/settings/sms/history", label: "SMS History", icon: MessageSquareTextIcon, adminOnly: true, superAdminOnly: true, adminSection: true },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ] satisfies Array<{
   href: string;
@@ -50,7 +50,9 @@ const navigation = [
   icon: typeof HouseIcon;
   permission?: UserPermission;
   adminOnly?: boolean;
+  superAdminOnly?: boolean;
   adminSection?: boolean;
+  staffDefault?: boolean;
 }>;
 
 function sidebarRelativeCenter(link: HTMLElement) {
@@ -61,12 +63,14 @@ function sidebarRelativeCenter(link: HTMLElement) {
 
 export function DashboardNav({
   isAdmin,
+  isSuperAdmin,
   permissions,
   attention,
   onNavigate,
   collapsed = false,
 }: {
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   permissions: UserPermission[];
   attention?: Record<
     string,
@@ -91,11 +95,13 @@ export function DashboardNav({
   const visibleNavigation = navigation.filter(
     (item) => {
       const adminOnly = "adminOnly" in item && item.adminOnly;
+      const superAdminOnly = "superAdminOnly" in item && item.superAdminOnly;
       const permission = "permission" in item ? item.permission : undefined;
 
       return (
         (!adminOnly || isAdmin) &&
-        (!permission || isAdmin || permissions.includes(permission))
+        (!superAdminOnly || isSuperAdmin) &&
+        (!permission || isSuperAdmin || permissions.includes(permission) || (!isAdmin && item.staffDefault === true))
       );
     }
   );

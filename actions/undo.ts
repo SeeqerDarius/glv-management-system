@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { isAdminRole } from "@/lib/roles";
+import { isSuperAdminRole } from "@/lib/roles";
 import { reverseAction } from "@/lib/undo";
 
 function cleanInput(value: FormDataEntryValue | null) {
@@ -21,7 +21,7 @@ function safeReturnTo(value: string, fallback: string) {
 export async function undoAction(formData: FormData): Promise<void> {
   const session = await auth();
 
-  if (!session?.user?.id || !isAdminRole(session.user.role)) {
+  if (!session?.user?.id || !isSuperAdminRole(session.user.role)) {
     throw new Error("Unauthorized");
   }
 

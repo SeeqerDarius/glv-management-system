@@ -5,7 +5,8 @@ import { PrintDocumentButton } from "@/components/print-document-button";
 import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
+import { UserPermission } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +26,12 @@ export default async function CustomerDocumentPage({
     },
   });
   if (!document) notFound();
-  if (
-    !isAdminRole(session.user.role) &&
-    document.customer.staffId !== session.user.staffId
-  ) {
+  const canViewAllDocuments = hasPermission(
+    session.user.role,
+    session.user.permissions,
+    document.accountId ? UserPermission.MANAGE_ACCOUNTS : UserPermission.MANAGE_CUSTOMERS
+  );
+  if (!canViewAllDocuments && document.customer.staffId !== session.user.staffId) {
     redirect("/dashboard");
   }
   const setting = await prisma.setting.findFirst();

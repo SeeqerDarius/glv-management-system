@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { AccountStatus } from "@prisma/client";
+import { AccountStatus, UserPermission } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import {
   getClosureRefundAmounts,
@@ -12,7 +12,7 @@ import { formatMoney } from "@/lib/accounts";
 import { createAccountDocument } from "@/lib/customer-documents";
 import { LEGAL_TEMPLATE_KEYS } from "@/lib/legal-templates";
 import { prisma } from "@/lib/prisma";
-import { isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 import { getSettings } from "@/lib/settings";
 import { effectiveRefundDeductionRate } from "@/lib/business-rules";
 
@@ -22,7 +22,7 @@ function clean(value: FormDataEntryValue | null) {
 
 export async function generateCustomerDocument(formData: FormData) {
   const session = await auth();
-  if (!session?.user?.id || !isAdminRole(session.user.role)) {
+  if (!session?.user?.id || !hasPermission(session.user.role, session.user.permissions, UserPermission.MANAGE_ACCOUNTS)) {
     throw new Error("Unauthorized");
   }
   const accountId = clean(formData.get("accountId"));

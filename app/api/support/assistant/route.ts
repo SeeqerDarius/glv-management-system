@@ -125,7 +125,11 @@ export async function POST(request: Request) {
       day: "2-digit",
     }).format(now),
   });
-  const scope: SupportScope = { role, staffId: user.staffId };
+  const scope: SupportScope = {
+    role,
+    staffId: user.staffId,
+    permissions: user.permissions,
+  };
 
   try {
     const result = await requestSupportReply({

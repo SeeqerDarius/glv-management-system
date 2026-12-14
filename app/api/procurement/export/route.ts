@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { UserPermission } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { buildProcurementWorkbook } from "@/lib/procurement-excel-report";
-import { hasPermission, isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +11,11 @@ export async function GET() {
 
   if (
     !session?.user?.id ||
-    (!isAdminRole(session.user.role) &&
-      !hasPermission(
+    !hasPermission(
         session.user.role,
         session.user.permissions,
         UserPermission.MANAGE_PRODUCTS
-      ))
+      )
   ) {
     return NextResponse.json(
       { error: "Product management access is required." },

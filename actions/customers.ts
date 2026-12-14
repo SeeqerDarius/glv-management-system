@@ -21,7 +21,7 @@ import {
   recordPaymentForAccount,
 } from "@/lib/payment-recording";
 import { prisma } from "@/lib/prisma";
-import { hasPermission, isAdminRole } from "@/lib/roles";
+import { hasPermission } from "@/lib/roles";
 import { verifyAdminDeleteConfirmation } from "@/lib/admin-delete";
 import { getSettings } from "@/lib/settings";
 import { isFutureDate } from "@/lib/date-rules";
@@ -488,12 +488,12 @@ export async function updateCustomer(formData: FormData): Promise<void> {
     throw new Error("Unauthorized");
   }
 
-  const staffId = isAdminRole(user.role)
+  const staffId = canManageAllCustomers
     ? await resolveStaffId(formData, user.role, user.staffId)
     : existingCustomer.staffId;
 
   if (existingCustomer.staffId !== staffId) {
-    if (!isAdminRole(user.role)) {
+    if (!canManageAllCustomers) {
       throw new Error("Unauthorized");
     }
 
@@ -592,7 +592,7 @@ export async function updateCustomer(formData: FormData): Promise<void> {
 export async function bulkReassignCustomers(formData: FormData): Promise<void> {
   const user = await requireUser();
 
-  if (!isAdminRole(user.role)) {
+  if (!hasPermission(user.role, user.permissions, UserPermission.MANAGE_CUSTOMERS)) {
     throw new Error("Unauthorized");
   }
 
@@ -699,7 +699,7 @@ export async function deleteCustomer(formData: FormData): Promise<void> {
 
   const id = cleanInput(formData.get("id"));
 
-  if (!isAdminRole(user.role)) {
+  if (!hasPermission(user.role, user.permissions, UserPermission.MANAGE_CUSTOMERS)) {
     throw new Error("Unauthorized");
   }
 

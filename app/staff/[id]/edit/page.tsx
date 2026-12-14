@@ -159,8 +159,8 @@ export default async function EditStaffPage({
                 System Role
               </legend>
               <p className="mt-1 text-xs text-gray-600">
-                Administrators receive full management access and must set up
-                two-factor authentication.
+                Admin access follows the selected privileges. All Admin
+                accounts must set up two-factor authentication.
               </p>
             </div>
             {staff.user.role === "SUPER_ADMIN" ? (
@@ -195,8 +195,8 @@ export default async function EditStaffPage({
                 Assistant Admin Privileges
               </legend>
               <p className="mt-1 text-xs text-gray-600">
-                These privileges extend access when the user&apos;s role is
-                Staff. Admins already receive full access.
+                These permissions control which modules the user can access.
+                Super Admins retain full access.
               </p>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">

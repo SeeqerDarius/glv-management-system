@@ -1,6 +1,9 @@
 import type { NextAuthConfig } from "next-auth";
 
 const privilegedRoutes = [
+  { route: "/customers", permission: "MANAGE_CUSTOMERS" },
+  { route: "/accounts", permission: "MANAGE_ACCOUNTS" },
+  { route: "/payments", permission: "MANAGE_PAYMENTS" },
   { route: "/staff", permission: "VIEW_STAFF" },
   { route: "/products", permission: "MANAGE_PRODUCTS" },
   { route: "/inventory", permission: "MANAGE_PRODUCTS" },
@@ -82,7 +85,15 @@ export const authConfig = {
       if (
         role === "STAFF" &&
         !staffAllowedRoutes.some((route) => pathname.startsWith(route)) &&
-        !privilegedRoute
+        (!privilegedRoute || !auth?.user?.permissions?.includes(privilegedRoute.permission))
+      ) {
+        return Response.redirect(new URL("/dashboard", request.nextUrl));
+      }
+
+      if (
+        role === "ADMIN" &&
+        privilegedRoute &&
+        !auth?.user?.permissions?.includes(privilegedRoute.permission)
       ) {
         return Response.redirect(new URL("/dashboard", request.nextUrl));
       }
