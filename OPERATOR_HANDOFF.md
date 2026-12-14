@@ -364,6 +364,12 @@ The first-login/password-reset loop was previously fixed. Do not regress it.
   deletion still removes it. Provider acceptance is not handset delivery; check
   Settings > SMS history and BMS campaign history. Super administrators can edit the full statement and balance-summary SMS wording under Settings > SMS. The statement template supports `customerName`, `productName`, `balance`, and `statementUrl`; the balance summary supports `customerName`, `productName`, `paidAmount`, and `balance`, without a document link or payment history. Changes apply only to messages queued after saving.
 
+- Settings > SMS is organized into Configuration, Message Templates, Automatic
+  Rules, and Delivery Queue tabs. Templates are grouped into Customer Messages,
+  Staff Messages, and Business and Payroll tabs. The delivery queue can be
+  filtered by the exact SMS notification type; its All Types tab shows the
+  latest 100 messages. Filtering does not alter queued messages or retry rules.
+
 ## AI Support Configuration
 
 AI Support runs on Groq. Set these environment variables server-side (Vercel
