@@ -290,7 +290,7 @@ export default async function ReportsPage({
         : "Banked exactly what was recorded.";
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold text-gray-950">
@@ -357,7 +357,7 @@ export default async function ReportsPage({
         title="Business Overview"
         description="Every figure below is for the selected week unless the card says otherwise."
       >
-        <div className="space-y-4">
+        <div className="w-full min-w-0 space-y-4">
           <MetricGroup
             title="Collections and Banking"
             description="What customers paid this week and how much of it reached the company account."

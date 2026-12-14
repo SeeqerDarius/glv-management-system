@@ -48,6 +48,11 @@ without rediscovering the system from scratch.
   whenever the pointer is over it, because the element has no vertical scroll
   range to consume the wheel. That shipped once and made the app feel like it
   only scrolled from the scrollbar. Do not reintroduce the shorthand here.
+- Keep the app-shell page wrapper and report sections `w-full min-w-0` so mobile
+  content fills its viewport and wide children cannot force their parent
+  narrower or create page-level horizontal overflow. Filter forms should use
+  responsive grid columns and `w-full min-w-0` controls, with the submit button
+  inside the grid at every breakpoint.
 - Scrollbars are styled once, globally, in `app/globals.css`. There is no
   per-component scrollbar CSS and no JavaScript involved. An earlier build
   cloned a second scrollbar above every table from the app shell, driven by a

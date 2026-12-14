@@ -75,12 +75,12 @@ export function MetricGroup({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-lg border bg-gray-50/70 p-4">
+    <div className="w-full min-w-0 rounded-lg border bg-gray-50/70 p-4">
       <div className="mb-3">
         <h3 className="text-sm font-semibold text-gray-950">{title}</h3>
         <p className="text-xs text-gray-600">{description}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
     </div>
   );
 }
@@ -99,7 +99,7 @@ export function ReportSection({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-24 space-y-4">
+    <section id={id} className="w-full min-w-0 scroll-mt-24 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
         <div>
           <h2 className="text-lg font-semibold text-gray-950">{title}</h2>

@@ -184,7 +184,7 @@ export default async function SmsHistoryPage({ searchParams }: SmsHistoryPagePro
   }
 
   return (
-    <main className="space-y-5 p-4 md:p-6">
+    <main className="w-full min-w-0 space-y-5 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link href="/settings/sms" className="text-sm text-gray-600 underline">Back to SMS settings</Link>
@@ -193,28 +193,28 @@ export default async function SmsHistoryPage({ searchParams }: SmsHistoryPagePro
         </div>
       </div>
 
-      <form action="/settings/sms/history" method="get" className="grid gap-3 rounded-lg border bg-white p-4 md:grid-cols-[minmax(16rem,1fr)_auto_auto_auto_auto_auto] md:items-end">
-        <label className="space-y-1 text-sm font-medium text-gray-700">
+      <form action="/settings/sms/history" method="get" className="grid min-w-0 grid-cols-1 gap-3 rounded-lg border bg-white p-4 sm:grid-cols-2 xl:grid-cols-[minmax(16rem,1.5fr)_repeat(2,minmax(9rem,1fr))_minmax(10rem,1fr)_minmax(10rem,1fr)_auto] xl:items-end">
+        <label className="min-w-0 space-y-1 text-sm font-medium text-gray-700 sm:col-span-2 xl:col-span-1">
           <span>Customer</span>
-          <input name="q" defaultValue={query} placeholder="Name, GLV ID, or phone" className="w-full rounded-md border px-3 py-2.5" />
+          <input name="q" defaultValue={query} placeholder="Name, GLV ID, or phone" className="w-full min-w-0 rounded-md border px-3 py-2.5" />
         </label>
-        <label className="space-y-1 text-sm font-medium text-gray-700">
-          <span>From</span><input type="date" name="from" defaultValue={params.from ?? ""} className="block rounded-md border px-2 py-2" />
+        <label className="min-w-0 space-y-1 text-sm font-medium text-gray-700">
+          <span>From</span><input type="date" name="from" defaultValue={params.from ?? ""} className="block w-full min-w-0 rounded-md border px-2 py-2" />
         </label>
-        <label className="space-y-1 text-sm font-medium text-gray-700">
-          <span>To</span><input type="date" name="to" defaultValue={params.to ?? ""} className="block rounded-md border px-2 py-2" />
+        <label className="min-w-0 space-y-1 text-sm font-medium text-gray-700">
+          <span>To</span><input type="date" name="to" defaultValue={params.to ?? ""} className="block w-full min-w-0 rounded-md border px-2 py-2" />
         </label>
-        <label className="space-y-1 text-sm font-medium text-gray-700">
-          <span>Type</span><select name="type" defaultValue={typeFilter} className="block rounded-md border px-2 py-2.5">
+        <label className="min-w-0 space-y-1 text-sm font-medium text-gray-700">
+          <span>Type</span><select name="type" defaultValue={typeFilter} className="block w-full min-w-0 rounded-md border px-2 py-2.5">
             <option value="all">All messages</option><option value="automatic">Automatic</option><option value="manual">Manual</option><option value="assignment">Assignment</option>
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium text-gray-700">
-          <span>Status</span><select name="status" defaultValue={statusFilter} className="block rounded-md border px-2 py-2.5">
+        <label className="min-w-0 space-y-1 text-sm font-medium text-gray-700">
+          <span>Status</span><select name="status" defaultValue={statusFilter} className="block w-full min-w-0 rounded-md border px-2 py-2.5">
             <option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="ACCEPTED">Accepted</option><option value="SENT">Sent</option><option value="FAILED">Failed</option><option value="UNKNOWN">Unknown</option><option value="CANCELLED">Cancelled</option>
           </select>
         </label>
-        <button className="rounded-md bg-green-900 px-4 py-2.5 font-medium text-white">Search</button>
+        <button className="w-full rounded-md bg-green-900 px-4 py-2.5 font-medium text-white xl:w-auto">Search</button>
       </form>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(17rem,0.8fr)_minmax(0,1.8fr)]">

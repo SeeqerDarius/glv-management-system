@@ -341,7 +341,7 @@ export function AppShell({ children, user, brand }: {
           </Link>
         </header>
         <main className="glv-main-content min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
-          <div key={pathname} className="mx-auto max-w-[90rem]">
+          <div key={pathname} className="mx-auto w-full min-w-0 max-w-[90rem]">
             {openedAttention ? (
               <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-sm">
                 <div className="flex gap-3">
