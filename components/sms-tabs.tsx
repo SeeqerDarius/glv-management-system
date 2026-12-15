@@ -54,6 +54,7 @@ export function SmsTabs({ label, tabs, defaultTab }: { label: string; tabs: Tab[
 export type SmsDeliveryMessage = {
   id: string;
   createdAt: string;
+  scheduledAt: string;
   type: string;
   recipient: string | null;
   status: string;
@@ -77,6 +78,8 @@ function readableType(type: string) {
     CUSTOMER_STAFF_REASSIGNED: "Customer staff reassignment",
     STAFF_CUSTOMER_ASSIGNED: "New customer assigned to staff",
     STAFF_LOGIN_LINK: "Staff login link",
+    MANUAL_BROADCAST_CUSTOMER: "Manual customer broadcast",
+    MANUAL_BROADCAST_STAFF: "Manual staff broadcast",
   };
   if (labels[type]) return labels[type];
   return type.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -108,7 +111,12 @@ export function SmsDeliveryLogTabs({ messages }: { messages: SmsDeliveryMessage[
               <td className="whitespace-nowrap p-3">{message.createdAt.slice(0, 16).replace("T", " ")} UTC</td>
               <td className="p-3">{readableType(message.type)}</td>
               <td className="p-3">{message.recipient || "Missing"}</td>
-              <td className="p-3">{message.status}<p className="mt-1 text-xs">Attempts: {message.attempts}</p></td>
+              <td className="p-3">{message.status}
+                {message.status === "PENDING" && message.attempts === 0 && message.type.startsWith("MANUAL_BROADCAST_") && Date.parse(message.scheduledAt) > Date.parse(message.createdAt)
+                  ? <p className="mt-1 text-xs font-medium text-blue-800">Scheduled for {new Intl.DateTimeFormat("en-GH", { timeZone: "Africa/Accra", dateStyle: "medium", timeStyle: "short" }).format(new Date(message.scheduledAt))} Ghana time</p>
+                  : null}
+                <p className="mt-1 text-xs">Attempts: {message.attempts}</p>
+              </td>
               <td className="min-w-64 max-w-lg p-3"><p className="whitespace-pre-wrap">{message.body}</p>
                 {message.lastError && <p className="mt-2 text-red-700">{message.lastError}</p>}
                 {message.providerId && <p className="mt-2 break-all text-xs">BMS campaign: {message.providerId}</p>}

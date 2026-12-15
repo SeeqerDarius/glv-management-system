@@ -34,6 +34,7 @@ export default async function NotificationsPage({ searchParams }: NotificationsP
   const deliveryMessages: SmsDeliveryMessage[] = messages.map((message) => ({
     id: message.id,
     createdAt: message.createdAt.toISOString(),
+    scheduledAt: message.scheduledAt.toISOString(),
     type: message.type,
     recipient: message.recipient,
     status: message.status,

@@ -638,7 +638,11 @@ export async function dispatchDueSms(limit = 20, type?: string, notificationId?:
   const settings = await prisma.setting.findFirst();
   if (!settings?.smsNotificationsEnabled || !smsProviderConfigured()) return { accepted: 0, paused: true };
   await prisma.smsNotification.updateMany({
-    where: { status: "PROCESSING", updatedAt: { lt: new Date(Date.now() - 10 * 60 * 1000) } },
+    where: {
+      status: "PROCESSING",
+      updatedAt: { lt: new Date(Date.now() - 10 * 60 * 1000) },
+      ...(type ? { type } : {}),
+    },
     data: { status: "UNKNOWN", lastError: "Worker interrupted. Check provider logs before retrying." },
   });
   const due = await prisma.smsNotification.findMany({

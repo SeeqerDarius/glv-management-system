@@ -7,6 +7,10 @@
       "schedule": "0 9 * * *"
     },
     {
+      "path": "/api/cron/scheduled-sms",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/weekly-staff-performance",
       "schedule": "0 8 * * 1"
     },
