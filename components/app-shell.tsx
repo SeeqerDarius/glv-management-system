@@ -28,7 +28,7 @@ function attentionSignature(key: string, item: AttentionMap[string]) {
 
 const protectedPrefixes = [
   "/dashboard", "/activity", "/customers", "/accounts", "/payments", "/products",
-  "/inventory", "/staff", "/business", "/credits", "/reports", "/audit-logs", "/settings", "/profile",
+  "/inventory", "/staff", "/business", "/credits", "/reports", "/audit-logs", "/settings", "/sms", "/notifications", "/profile",
 ];
 
 const pageTitles: Array<[string, string]> = [
@@ -41,7 +41,8 @@ const pageTitles: Array<[string, string]> = [
   ["/customers", "Customers"], ["/accounts", "Accounts"],
   ["/payments", "Payments"], ["/products", "Products"], ["/inventory", "Inventory"],
   ["/staff", "Staff"], ["/business", "Business Management"], ["/reports", "Reports"],
-  ["/settings/sms/history", "SMS History"], ["/settings", "Settings"],
+  ["/settings/sms/history", "Notifications"], ["/settings/sms", "Notifications"],
+  ["/notifications", "Notifications"], ["/settings", "Settings"],
 ];
 
 function Footer() {

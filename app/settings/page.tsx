@@ -25,7 +25,6 @@ import {
   normalizeAppearanceSettings,
 } from "@/lib/settings";
 import {
-  Bell,
   Building2,
   Database,
   Palette,
@@ -136,7 +135,6 @@ type TabKey =
   | "company"
   | "operations"
   | "payroll"
-  | "notifications"
   | "security"
   | "appearance"
   | "catalog"
@@ -151,7 +149,6 @@ const tabs: Array<{
   { key: "company", label: "Company", icon: Building2, superAdminOnly: true },
   { key: "operations", label: "Business Rules", icon: SlidersHorizontal, superAdminOnly: true },
   { key: "payroll", label: "Payroll", icon: Wallet, superAdminOnly: true },
-  { key: "notifications", label: "Notifications", icon: Bell, superAdminOnly: true },
   { key: "security", label: "Security", icon: ShieldCheck, superAdminOnly: true },
   { key: "appearance", label: "Appearance", icon: Palette, superAdminOnly: false },
   { key: "catalog", label: "Product Categories", icon: Tags, superAdminOnly: true },
@@ -449,6 +446,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   await ensureSettingsSchema();
 
   const { tab, appearance, category, error, saved, restored } = await searchParams;
+  if (tab === "notifications") redirect("/notifications?tab=channels");
   const visibleTabs = tabs.filter((item) => isSuperAdmin || !item.superAdminOnly);
   const activeTab: TabKey =
     visibleTabs.find((item) => item.key === tab)?.key ?? visibleTabs[0].key;
@@ -478,7 +476,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           <h1 className="text-3xl font-bold text-gray-950">Settings</h1>
           <p className="mt-1 max-w-3xl text-sm text-gray-600">
             {isSuperAdmin
-              ? "Company configuration, business rules, notifications, security and appearance. Each section saves on its own."
+              ? "Company configuration, business rules, security and appearance. Each section saves on its own."
               : "Your personal appearance settings for the GLV workspace."}
           </p>
         </div>
@@ -530,7 +528,8 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
       ) : null}
 
       {activeTab === "company" ? (
-        <SectionForm
+        <div className="space-y-4">
+          <SectionForm
           section="company"
           title="Company Information"
           description="Public company identity used across receipts, exports and operational documents."
@@ -558,7 +557,15 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             <Field label="Business Registration No." name="businessRegistrationNumber" defaultValue={values.businessRegistrationNumber} />
             <Field label="Tax Identification No." name="taxIdentificationNumber" defaultValue={values.taxIdentificationNumber} />
           </FieldGroup>
-        </SectionForm>
+          </SectionForm>
+          <Card className="border-lime-200 bg-lime-50 shadow-sm">
+            <CardHeader>
+              <CardTitle>Legal Documents &amp; Customer Messages</CardTitle>
+              <CardDescription>Edit terms, cancellation and reactivation calculations, and receipt messages.</CardDescription>
+            </CardHeader>
+            <CardContent><Button asChild><Link href="/settings/legal">Manage Legal Templates</Link></Button></CardContent>
+          </Card>
+        </div>
       ) : null}
 
       {activeTab === "operations" ? (
@@ -656,67 +663,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             </fieldset>
           </FieldGroup>
         </SectionForm>
-      ) : null}
-
-      {activeTab === "notifications" ? (
-        <>
-          <SectionForm
-            section="notifications"
-            title="Notification Channels"
-            description="Outbound message channels. These are separate from the in-app sidebar attention badges, and each channel needs its provider configured before anything is delivered."
-          >
-            <FieldGroup columns={1}>
-              <ToggleField
-                label="Email Notifications"
-                name="emailNotificationsEnabled"
-                defaultChecked={values.emailNotificationsEnabled}
-                description="Queues customer documents and receipts for email when Resend is configured."
-              />
-              <ToggleField
-                label="SMS Notifications"
-                name="smsNotificationsEnabled"
-                defaultChecked={values.smsNotificationsEnabled}
-                description="Sends salary, welcome, 70% progress, weekly summary and missed-payment alerts through BMS Africa. Customers with no usable phone number are skipped."
-              />
-              <ToggleField
-                label="WhatsApp Notifications"
-                name="whatsappRemindersEnabled"
-                defaultChecked={values.whatsappRemindersEnabled}
-                description="Queues customer notices for WhatsApp when Twilio WhatsApp is configured."
-              />
-            </FieldGroup>
-          </SectionForm>
-
-          <Card className="border-gray-200 bg-white shadow-sm">
-            <CardHeader>
-              <CardTitle>SMS Console</CardTitle>
-              <CardDescription>
-                Edit the message templates, review the automatic notification
-                rules and monitor the delivery queue.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button asChild>
-                <Link href="/settings/sms">Open SMS settings and delivery</Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="border-lime-200 bg-lime-50 shadow-sm">
-            <CardHeader>
-              <CardTitle>Legal Documents &amp; Customer Messages</CardTitle>
-              <CardDescription>
-                Edit terms, cancellation and reactivation calculations, receipt
-                messages, and review the delivery queue.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button asChild>
-                <Link href="/settings/legal">Manage Legal Templates</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        </>
       ) : null}
 
       {activeTab === "security" ? (

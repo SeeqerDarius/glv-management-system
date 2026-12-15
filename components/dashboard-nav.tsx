@@ -5,12 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BriefcaseBusinessIcon,
+  BellIcon,
   ChartNoAxesCombinedIcon,
   ChartSplineIcon,
   CircleDollarSignIcon,
   HandCoinsIcon,
   HouseIcon,
-  MessageSquareTextIcon,
   PackageIcon,
   PackageOpenIcon,
   ScrollTextIcon,
@@ -42,7 +42,7 @@ const navigation = [
   },
   { href: "/reports", label: "Reports", icon: ChartNoAxesCombinedIcon, permission: UserPermission.VIEW_REPORTS, adminSection: true },
   { href: "/audit-logs", label: "Audit Logs", icon: ScrollTextIcon, permission: UserPermission.VIEW_AUDIT_LOGS, adminSection: true },
-  { href: "/settings/sms/history", label: "SMS History", icon: MessageSquareTextIcon, adminOnly: true, superAdminOnly: true, adminSection: true },
+  { href: "/notifications", label: "Notifications", icon: BellIcon, adminOnly: true, superAdminOnly: true, adminSection: true },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ] satisfies Array<{
   href: string;

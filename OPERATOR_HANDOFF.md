@@ -177,7 +177,7 @@ The first-login/password-reset loop was previously fixed. Do not regress it.
   legend; staff users see only their own payment-count trend.
 - `/audit-logs`: read-only audit history.
 - `/settings`: Super Admin control panel, organised as tabs driven by `?tab=`:
-  Company, Business Rules, Payroll, Notifications, Security, Appearance,
+  Company, Business Rules, Payroll, Security, Appearance,
   Product Categories, and Data & System. Each tab saves on its own and writes
   only its own columns. Important: many fields are stored but not fully wired
   downstream yet. Always distinguish "saved" from "effective".
@@ -362,13 +362,13 @@ The first-login/password-reset loop was previously fixed. Do not regress it.
   primary phone. The snapshot
   survives account deletion because it is not linked by account FK, but customer
   deletion still removes it. Provider acceptance is not handset delivery; check
-  Settings > SMS history and BMS campaign history. Super administrators can edit the full statement and balance-summary SMS wording under Settings > SMS. The statement template supports `customerName`, `productName`, `balance`, and `statementUrl`; the balance summary supports `customerName`, `productName`, `paidAmount`, and `balance`, without a document link or payment history. Changes apply only to messages queued after saving.
+  Notifications > SMS History and BMS campaign history. Super administrators can edit the full statement and balance-summary SMS wording in Notifications > Message templates. The statement template supports `customerName`, `productName`, `balance`, and `statementUrl`; the balance summary supports `customerName`, `productName`, `paidAmount`, and `balance`, without a document link or payment history. Changes apply only to messages queued after saving.
 
-- Settings > SMS is organized into Configuration, Message Templates, Automatic
-  Rules, and Delivery Queue tabs. Templates are grouped into Customer Messages,
-  Staff Messages, and Business and Payroll tabs. The delivery queue can be
-  filtered by the exact SMS notification type; its All Types tab shows the
-  latest 100 messages. Filtering does not alter queued messages or retry rules.
+- Notifications in the sidebar is organized into Channels, Broadcast, Message
+  templates, Automatic rules, Delivery queue and SMS History tabs. Templates are
+  grouped into customer, staff, and business/payroll audiences. The delivery queue
+  can be filtered by exact notification type; it shows the latest 100 messages.
+  Filtering does not alter queued messages or retry rules.
 
 ## AI Support Configuration
 
@@ -627,8 +627,8 @@ Support to answer. Without it the chat returns the "not configured yet" message.
 
 ## SMS integration with BMS Africa
 
-- **Manual broadcasts:** Super Admins can use Settings > SMS > Manual broadcast to
-  send a reviewed plain-text message to all customers with a valid primary phone,
+- **Manual broadcasts:** Super Admins can use Notifications > Broadcast to send a
+  reviewed plain-text message to all customers with a valid primary phone,
   or all active staff with a valid phone. The page shows the eligible count,
   appends the standard support footer, and requires a final review before queueing.
   The server rechecks authorization, SMS enablement, provider setup, recipients,
@@ -638,12 +638,16 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   delivery queue and BMS campaign history; provider acceptance is not proof of
   handset delivery. A broadcast can contact many people, so review audience and
   exact wording before confirming.
+  Provider configuration, channel switches, templates, automatic rules, delivery
+  queue, broadcast, and SMS History are grouped in the Notifications sidebar
+  workspace. General Settings is for company, business, payroll, security,
+  appearance, and system configuration.
 
 - Configure `MNOTIFY_API_KEY`, `MNOTIFY_SENDER_ID=GODS LOVE V`, and `CRON_SECRET`
   on the server. The sender was verified approved in the signed-in BMS dashboard.
   API contract: https://developer.bms.africa/#tag/SMS/operation/campaign/sms_quick
   Never log the API request URL because BMS authenticates using a query parameter.
-- Apply migration `20260909090000_sms_notifications` before enabling SMS in Settings.
+- Apply migration `20260909090000_sms_notifications` before enabling SMS in Notifications.
   Credential configuration and live activation are separate from implementation.
 - Database migrations are deployed explicitly with `npm run db:deploy` from a trusted
   operator environment using `DATABASE_URL_UNPOOLED`. Vercel's `npm run build` does
@@ -727,7 +731,7 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   Vercel schedule: daily at 09:00 UTC/Ghana. Dispatches up to 100 messages in groups
   of five. Qualifying mutations and authenticated notification polling also drain
   pending messages. Monitor backlog; larger deployments need a more frequent scheduler.
-- Super administrators open `/settings/sms` from Settings to configure the master
+- Super administrators open Notifications in the sidebar to configure the master
   SMS enable switch, verify the BMS API/sender status, review all ten automatic
   notification rules, inspect the latest 100 messages, and retry FAILED entries
   after fixing their cause. ACCEPTED means
@@ -745,7 +749,7 @@ Support to answer. Without it the chat returns the "not configured yet" message.
 - Verification: `npx tsx --test scripts/*.test.ts`, `npx tsc --noEmit`, `npm run lint`,
   `npm run build`. Run `npm run db:deploy` separately before releasing schema changes.
   Production migration, authenticated UI and real SMS delivery remain separate gates.
-- Super administrators can edit twelve templates on Settings > SMS: Salary payment,
+- Super administrators can edit twelve templates in Notifications > Message templates: Salary payment,
   Customer welcome, 70% progress, Missed payment, Weekly summary - target met, and
   Weekly summary - below target, Weekly staff performance, Customer staff reassignment, New customer assigned to staff, Staff login link, Customer account statement, and Account balance summary. The below-target message is stored in
   `Setting.smsWeeklySummaryShortTemplate` (migration
@@ -765,7 +769,7 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   the BMS SMS dispatcher. A per-form idempotency key prevents duplicate submits,
   and the audit log stores the actor, customer, recipient and message text. Staff
   cannot use this control. The page reports that the message was queued, not that
-  it reached the handset; use Settings > SMS and BMS campaign history to inspect
+  it reached the handset; use Notifications > Delivery queue and BMS campaign history to inspect
   provider acceptance/delivery. Sending only happens after an administrator submits
   the form. This feature does not change the existing receipt, WhatsApp or automatic
   customer SMS triggers.
@@ -789,17 +793,17 @@ Support to answer. Without it the chat returns the "not configured yet" message.
 - On an actual staff assignment or reassignment, GLV also queues an SMS to the
   newly assigned staff member with the customer's full name, GLV customer ID and
   primary phone number (or "not recorded" when missing). The template is editable
-  in Settings > SMS. Staff alerts are skipped when SMS is paused, the new staff
+  in Notifications > Message templates. Staff alerts are skipped when SMS is paused, the new staff
   member is inactive or their phone is unusable. A queued staff alert is cancelled
   if the customer is assigned to someone else before dispatch.
 - When a staff login is created, GLV queues a sign-in link SMS if SMS is enabled
   and the active staff profile has a valid phone. The SMS includes the staff email
   and production sign-in URL, never the temporary password. A Super Admin can
-  resend it from the staff profile; resend is audited and shown in Settings > SMS.
+  resend it from the staff profile; resend is audited and shown in Notifications > Delivery queue.
   The temporary password displayed after creation must be shared separately.
   This is a sign-in link for the existing account, not `/signup`, which is an
   application form. Provider acceptance still does not confirm delivery.
-- Admins and Super Admins can search `/settings/sms/history` by customer name, GLV
+- Super Admins can search Notifications > SMS History by customer name, GLV
   ID, primary phone or alternative phone, then filter by date, message type and
   status. The timeline combines SMS queue records and customer communication
   records, includes assignment alerts sent to staff, and shows provider campaign

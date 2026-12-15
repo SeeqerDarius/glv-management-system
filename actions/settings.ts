@@ -231,7 +231,9 @@ export async function updateSettings(formData: FormData): Promise<void> {
   const section: SettingsSection = isSettingsSection(requestedSection)
     ? requestedSection
     : "company";
-  const returnTo = `/settings?tab=${section}`;
+  const notificationReturn = section === "notifications" && text(formData, "returnTo") === "/notifications?tab=channels";
+  const returnTo = notificationReturn ? "/notifications?tab=channels" : `/settings?tab=${section}`;
+  const returnPath = notificationReturn ? "/notifications" : "/settings";
 
   const { data, error } = sectionBuilders[section](formData);
 
@@ -293,7 +295,7 @@ export async function updateSettings(formData: FormData): Promise<void> {
     redirect(`${returnTo}&error=company-required-first`);
   }
 
-  revalidatePath("/settings");
+  revalidatePath(returnPath);
   revalidatePath("/dashboard");
   revalidatePath("/reports");
   revalidatePath("/products");

@@ -23,7 +23,7 @@ export async function retryFailedSms(form: FormData) {
       action: "RETRY_SMS", entity: "SmsNotification", entityId: id } });
   });
   after(() => dispatchDueSms().catch(() => console.error("SMS retry dispatch failed.")));
-  revalidatePath("/settings/sms");
+  revalidatePath("/notifications");
 }
 
 export async function updateSmsConfiguration(form: FormData) {
@@ -42,7 +42,7 @@ export async function updateSmsConfiguration(form: FormData) {
       newValue: JSON.stringify({ smsNotificationsEnabled: enabled }),
     } });
   });
-  revalidatePath("/settings/sms");
+  revalidatePath("/notifications");
   revalidatePath("/settings");
 }
 
@@ -117,7 +117,7 @@ export async function sendSmsBroadcast(_previousState: SmsBroadcastState, form: 
       await dispatchDueSms(100, type, undefined, queuedIds.slice(offset, offset + 100));
     }
   });
-  revalidatePath("/settings/sms");
+  revalidatePath("/notifications");
   return { status: "success", message: `Queued ${result} SMS messages. Check the delivery queue for provider status.`, queued: result };
 }
 
