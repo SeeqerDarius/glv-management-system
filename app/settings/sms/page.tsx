@@ -3,23 +3,29 @@ import { redirect } from "next/navigation";
 import { updateSmsConfiguration, updateSmsTemplates } from "@/actions/sms";
 import { SmsTemplateEditor } from "@/components/sms-template-editor";
 import { SmsDeliveryLogTabs, SmsTabs, type SmsDeliveryMessage } from "@/components/sms-tabs";
+import { SmsBroadcastForm } from "@/components/sms-broadcast-form";
 import { PlainSubmitButton } from "@/components/ui/plain-submit-button";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSuperAdminRole } from "@/lib/roles";
 import { smsProviderConfigured } from "@/lib/sms-provider";
 import { smsTemplateValue } from "@/lib/sms-templates";
+import { hasSmsRecipient } from "@/lib/sms-rules";
 
 export const dynamic = "force-dynamic";
 
 export default async function SmsPage() {
   const session = await auth();
   if (!session?.user || !isSuperAdminRole(session.user.role)) redirect("/dashboard");
-  const [settings, messages, counts] = await Promise.all([
+  const [settings, messages, counts, customerPhones, activeStaffPhones] = await Promise.all([
     prisma.setting.findFirst(),
     prisma.smsNotification.findMany({ orderBy: { createdAt: "desc" }, take: 100 }),
     prisma.smsNotification.groupBy({ by: ["status"], _count: true }),
+    prisma.customer.findMany({ select: { phone: true } }),
+    prisma.staff.findMany({ where: { active: true }, select: { phone: true } }),
   ]);
+  const customerCount = customerPhones.filter((record) => hasSmsRecipient(record.phone)).length;
+  const staffCount = activeStaffPhones.filter((record) => hasSmsRecipient(record.phone)).length;
   const deliveryMessages: SmsDeliveryMessage[] = messages.map((message) => ({
     id: message.id,
     createdAt: message.createdAt.toISOString(),
@@ -143,6 +149,12 @@ export default async function SmsPage() {
       defaultTab="configuration"
       tabs={[
         { id: "configuration", label: "Configuration", content: configuration },
+        { id: "broadcast", label: "Manual broadcast", content: <SmsBroadcastForm
+          customerCount={customerCount}
+          staffCount={staffCount}
+          smsEnabled={settings?.smsNotificationsEnabled ?? false}
+          providerConfigured={smsProviderConfigured()}
+        /> },
         { id: "templates", label: "Message templates", content: templates },
         { id: "rules", label: "Automatic rules", content: rulesPanel },
         { id: "delivery", label: "Delivery queue", count: messages.length, content: delivery },

@@ -627,6 +627,18 @@ Support to answer. Without it the chat returns the "not configured yet" message.
 
 ## SMS integration with BMS Africa
 
+- **Manual broadcasts:** Super Admins can use Settings > SMS > Manual broadcast to
+  send a reviewed plain-text message to all customers with a valid primary phone,
+  or all active staff with a valid phone. The page shows the eligible count,
+  appends the standard support footer, and requires a final review before queueing.
+  The server rechecks authorization, SMS enablement, provider setup, recipients,
+  and message length, and records an aggregate audit entry. No alternative customer
+  numbers are used. Queued messages are dispatched after the response in batches;
+  any messages still pending remain available to the normal SMS cron. Check the
+  delivery queue and BMS campaign history; provider acceptance is not proof of
+  handset delivery. A broadcast can contact many people, so review audience and
+  exact wording before confirming.
+
 - Configure `MNOTIFY_API_KEY`, `MNOTIFY_SENDER_ID=GODS LOVE V`, and `CRON_SECRET`
   on the server. The sender was verified approved in the signed-in BMS dashboard.
   API contract: https://developer.bms.africa/#tag/SMS/operation/campaign/sms_quick

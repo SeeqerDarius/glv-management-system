@@ -19,6 +19,8 @@ export const CUSTOMER_ACCOUNT_BALANCE_SUMMARY_TYPE = "CUSTOMER_ACCOUNT_BALANCE_S
 export const CUSTOMER_STAFF_REASSIGNED_TYPE = "CUSTOMER_STAFF_REASSIGNED";
 export const STAFF_CUSTOMER_ASSIGNED_TYPE = "STAFF_CUSTOMER_ASSIGNED";
 export const STAFF_LOGIN_LINK_TYPE = "STAFF_LOGIN_LINK";
+export const MANUAL_BROADCAST_CUSTOMER_TYPE = "MANUAL_BROADCAST_CUSTOMER";
+export const MANUAL_BROADCAST_STAFF_TYPE = "MANUAL_BROADCAST_STAFF";
 
 const NO_RECIPIENT_REASON = "No usable phone number on the record. Nothing was sent.";
 
@@ -551,6 +553,14 @@ export async function queueWeeklyStaffPerformanceSms(
 }
 
 async function currentRecipient(message: { type: string; sourceId: string; dedupeKey: string }) {
+  if (message.type === MANUAL_BROADCAST_CUSTOMER_TYPE) {
+    const customer = await prisma.customer.findUnique({ where: { id: message.sourceId }, select: { phone: true } });
+    return customer ? { phone: customer.phone } : null;
+  }
+  if (message.type === MANUAL_BROADCAST_STAFF_TYPE) {
+    const staff = await prisma.staff.findUnique({ where: { id: message.sourceId }, select: { phone: true, active: true } });
+    return staff?.active ? { phone: staff.phone } : null;
+  }
   if (message.type === "SALARY") {
     const payment = await prisma.staffSalaryPayment.findUnique({ where: { id: message.sourceId }, include: { staff: true } });
     return payment ? { phone: payment.staff.phone } : null;

@@ -5,7 +5,10 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSuperAdminRole } from "@/lib/roles";
-import { dispatchDueSms } from "@/lib/sms-notifications";
+import { dispatchDueSms, MANUAL_BROADCAST_CUSTOMER_TYPE, MANUAL_BROADCAST_STAFF_TYPE } from "@/lib/sms-notifications";
+import { appendSmsSupportFooter } from "@/lib/sms-message";
+import { normalizeSmsPhone } from "@/lib/sms-rules";
+import { smsProviderConfigured } from "@/lib/sms-provider";
 import { SMS_TEMPLATE_DEFINITIONS, type SmsTemplateKey, validateSmsTemplate } from "@/lib/sms-templates";
 
 export async function retryFailedSms(form: FormData) {
@@ -41,6 +44,81 @@ export async function updateSmsConfiguration(form: FormData) {
   });
   revalidatePath("/settings/sms");
   revalidatePath("/settings");
+}
+
+export type SmsBroadcastState = { status: "idle" | "error" | "success"; message: string; queued?: number };
+
+export async function sendSmsBroadcast(_previousState: SmsBroadcastState, form: FormData): Promise<SmsBroadcastState> {
+  const session = await auth();
+  if (!session?.user?.id || !isSuperAdminRole(session.user.role)) throw new Error("Unauthorized");
+
+  const audience = String(form.get("audience") ?? "");
+  const rawMessage = String(form.get("message") ?? "").trim();
+  const batchId = String(form.get("batchId") ?? "");
+  if (audience !== "customers" && audience !== "staff") return { status: "error", message: "Choose customers or staff." };
+  if (!/^[0-9a-f-]{36}$/i.test(batchId)) return { status: "error", message: "Review the broadcast again before sending." };
+  if (!rawMessage) return { status: "error", message: "Write a message before sending." };
+
+  const body = appendSmsSupportFooter(rawMessage);
+  if (body.length > 612) return { status: "error", message: "The message and support footer must fit within 612 characters." };
+  const [settings, targets] = await Promise.all([
+    prisma.setting.findFirst({ select: { smsNotificationsEnabled: true } }),
+    audience === "customers"
+      ? prisma.customer.findMany({ select: { id: true, phone: true } })
+      : prisma.staff.findMany({ where: { active: true }, select: { id: true, phone: true } }),
+  ]);
+  if (!settings?.smsNotificationsEnabled) return { status: "error", message: "SMS notifications are paused. Enable SMS in Settings first." };
+  if (!smsProviderConfigured()) return { status: "error", message: "The SMS provider is not configured. No messages were queued." };
+
+  const eligible = targets.flatMap((target) => {
+    const recipient = normalizeSmsPhone(target.phone);
+    return recipient ? [{ id: target.id, recipient }] : [];
+  });
+  if (!eligible.length) return { status: "error", message: `No ${audience} have a valid primary phone number. Nothing was queued.` };
+
+  const type = audience === "customers" ? MANUAL_BROADCAST_CUSTOMER_TYPE : MANUAL_BROADCAST_STAFF_TYPE;
+  const queuedIds: string[] = [];
+  const result = await prisma.$transaction(async (tx) => {
+    const created = await tx.smsNotification.createMany({
+      data: eligible.map(({ id, recipient }) => ({
+        type,
+        sourceId: id,
+        dedupeKey: `MANUAL_BROADCAST:${batchId}:${id}`,
+        recipient,
+        body,
+        status: "PENDING",
+        scheduledAt: new Date(),
+        lastError: null,
+      })),
+      skipDuplicates: true,
+    });
+    if (created.count) {
+      const records = await tx.smsNotification.findMany({
+        where: { type, dedupeKey: { startsWith: `MANUAL_BROADCAST:${batchId}:` } },
+        select: { id: true },
+      });
+      queuedIds.push(...records.map((record) => record.id));
+      await tx.auditLog.create({ data: {
+        userId: session.user.id!,
+        action: "MANUAL_SMS_BROADCAST_QUEUED",
+        entity: "SmsBroadcast",
+        entityId: batchId,
+        newValue: JSON.stringify({ audience, queued: created.count, message: body }),
+      } });
+    }
+    return created.count;
+  });
+
+  if (!result) return { status: "success", message: "This broadcast was already queued.", queued: 0 };
+  after(async () => {
+    // Process in bounded sets. If the platform ends background work early,
+    // remaining PENDING messages stay in the normal SMS queue for the cron worker.
+    for (let offset = 0; offset < queuedIds.length; offset += 100) {
+      await dispatchDueSms(100, type, undefined, queuedIds.slice(offset, offset + 100));
+    }
+  });
+  revalidatePath("/settings/sms");
+  return { status: "success", message: `Queued ${result} SMS messages. Check the delivery queue for provider status.`, queued: result };
 }
 
 const templateFields: Record<SmsTemplateKey, string> = {
