@@ -409,6 +409,11 @@ workflows, reports, settings, and troubleshooting. Its approved live lookups
 cover customer accounts and recent payments, customer records created during
 supported periods, combined business snapshots, recorded customer collections,
 staff deposits, monthly staff performance, and account portfolio totals.
+For an unqualified lifetime paid-total question containing one GLV customer ID,
+the server directly sums the paid figures across all that customer's product
+accounts, including archived accounts, and links the customer profile. The
+lookup uses the same customer access scope as other support queries. Period
+questions continue through the normal assistant lookup flow.
 New-customer counts use the
 customer record creation date, not the number of new product accounts. STAFF
 lookups are restricted to
@@ -637,7 +642,11 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   any messages still pending remain available to the normal SMS cron. Check the
   delivery queue and BMS campaign history; provider acceptance is not proof of
   handset delivery. A broadcast can contact many people, so review audience and
-  exact wording before confirming.
+  exact wording before confirming. The form can send immediately or schedule the
+  reviewed broadcast for a future Ghana date and time. Scheduled rows stay PENDING
+  until their due time and are labelled in the delivery queue. A protected worker
+  dispatches manual broadcasts every five minutes; no SMS is sent during scheduling.
+  This reuses `SmsNotification.scheduledAt`, so no schema migration is needed.
   Provider configuration, channel switches, templates, automatic rules, delivery
   queue, broadcast, and SMS History are grouped in the Notifications sidebar
   workspace. General Settings is for company, business, payroll, security,
@@ -729,8 +738,11 @@ Support to answer. Without it the chat returns the "not configured yet" message.
   normally.
 - `/api/cron/sms-notifications` requires `Authorization: Bearer <CRON_SECRET>`.
   Vercel schedule: daily at 09:00 UTC/Ghana. Dispatches up to 100 messages in groups
-  of five. Qualifying mutations and authenticated notification polling also drain
-  pending messages. Monitor backlog; larger deployments need a more frequent scheduler.
+  of five. `/api/cron/scheduled-sms` uses the same secret and runs every five minutes,
+  dispatching only manual customer and staff broadcasts so the established timing of
+  automatic SMS remains unchanged. A scheduled broadcast is eligible at its selected
+  Ghana time and is normally picked up within five minutes. Qualifying mutations and
+  authenticated notification polling continue draining other due messages.
 - Super administrators open Notifications in the sidebar to configure the master
   SMS enable switch, verify the BMS API/sender status, review all ten automatic
   notification rules, inspect the latest 100 messages, and retry FAILED entries

@@ -89,6 +89,40 @@ function customerScope(scope: SupportScope, ...permissions: string[]) {
   return supportCustomerWhere(scope, ...permissions);
 }
 
+// Answer an exact customer ID lookup across all product accounts, including
+// archived accounts. The account totals are the figures shown on the profile.
+export async function getCustomerPaidTotal(customerId: string, scope: SupportScope) {
+  const customer = await prisma.customer.findFirst({
+    where: {
+      ...customerScope(scope, "MANAGE_CUSTOMERS", "MANAGE_ACCOUNTS"),
+      customerId: { equals: customerId, mode: "insensitive" },
+    },
+    select: {
+      id: true,
+      customerId: true,
+      fullName: true,
+      accounts: { select: { totalPaid: true } },
+    },
+  });
+  if (!customer) return null;
+  return {
+    id: customer.id,
+    customerId: customer.customerId,
+    name: customer.fullName,
+    accountCount: customer.accounts.length,
+    totalPaid: Math.round(customer.accounts.reduce((sum, account) => sum + account.totalPaid, 0) * 100) / 100,
+  };
+}
+
+export function paidTotalCustomerId(message: string) {
+  // Only handle unqualified lifetime totals. Period questions need a payment query.
+  if (!/\b(paid|payments?|pay)\b/i.test(message) ||
+      !/\b(total|how much|altogether|overall)\b/i.test(message) ||
+      /\b(today|yesterday|week|month|year|since|between|during|last|this|on|before|after|from)\b/i.test(message)) return null;
+  const ids = message.match(/\b[A-Z][A-Z0-9]*\/[A-Z][A-Z0-9]*\/\d{2,4}\/\d+\b/gi);
+  return ids?.length === 1 ? ids[0].toUpperCase() : null;
+}
+
 export async function searchCustomerAccounts(identifier: string, scope: SupportScope) {
   const value = identifier.trim().slice(0, 120);
   if (value.length < 2) return { results: [], sources: [] as SupportSource[] };

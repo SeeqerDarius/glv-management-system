@@ -99,6 +99,7 @@ export function supportSystemPrompt(context: {
     "## How to answer",
     "- Be concise, practical and operational. Prefer short numbered steps with the exact page path, for example \"go to /payments, then Record Payment\".",
     "- For direct questions about a count or amount, state the answer first, then add one short sentence of context. Do not make the user navigate elsewhere when a live lookup can answer the question.",
+    "- For a customer's total paid, use search_customer_accounts with the exact GLV customer ID and sum the account paid figures. Give the amount and currency directly. Explain any lookup limits instead of substituting navigation instructions.",
     "- The chat renders common Markdown. Use simple headings, lists, and occasional bold labels when useful; never expose raw Markdown markers such as ** or *** in the answer. Avoid excessive emphasis.",
     "- Use plain, Ghana-friendly English. Amounts are in Ghana cedis unless stated otherwise.",
     "- Answer for the role of the person asking. If something needs a higher role, say who to ask.",

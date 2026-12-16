@@ -6,7 +6,7 @@ import {
   type SupportMessage,
   type SupportSource,
 } from "@/lib/ai-support";
-import { runSupportTool, type SupportScope } from "@/lib/ai-support-data";
+import { getCustomerPaidTotal, paidTotalCustomerId, runSupportTool, type SupportScope } from "@/lib/ai-support-data";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -132,7 +132,17 @@ export async function POST(request: Request) {
   };
 
   try {
-    const result = await requestSupportReply({
+    const customerId = paidTotalCustomerId(message);
+    const result = customerId ? await (async () => {
+      const customer = await getCustomerPaidTotal(customerId, scope);
+      if (!customer) return { reply: "I couldn't find that customer in your accessible records. Check the customer ID or ask an admin about access.", sources: [] };
+      const currency = settings?.defaultCurrency || "GHS";
+      const amount = customer.totalPaid.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return {
+        reply: `${customer.name} (${customer.customerId}) has paid ${currency} ${amount} in total across ${customer.accountCount} ${customer.accountCount === 1 ? "account" : "accounts"}.`,
+        sources: [{ label: "Customer profile", href: `/customers/${customer.id}` }],
+      };
+    })() : await requestSupportReply({
       systemPrompt,
       messages,
       runTool: async (name, args) => {
