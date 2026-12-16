@@ -450,6 +450,7 @@ def build():
         "The floating AI Support chat is available to signed-in staff and administrators. "
         "For a lifetime paid-total question with a GLV customer ID, it gives the total across "
         "the customer's product accounts directly and links the customer profile. "
+        "AI access uses the same owner role and permission rules as sign-in. "
         "It answers GLV workflow questions and can look up a customer's account balances and "
         "recent payments, customer records created during supported periods, combined business "
         "snapshots, collection totals, staff deposits, monthly staff performance, and account-status totals. "

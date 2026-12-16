@@ -414,6 +414,9 @@ the server directly sums the paid figures across all that customer's product
 accounts, including archived accounts, and links the customer profile. The
 lookup uses the same customer access scope as other support queries. Period
 questions continue through the normal assistant lookup flow.
+The support route normalizes the owner role using the same rule as sign-in.
+This lets the owner access business-wide lookups while preserving the explicit
+permissions required for other Admin and Staff users.
 New-customer counts use the
 customer record creation date, not the number of new product accounts. STAFF
 lookups are restricted to

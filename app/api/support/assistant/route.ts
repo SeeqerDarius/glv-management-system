@@ -8,6 +8,7 @@ import {
 } from "@/lib/ai-support";
 import { getCustomerPaidTotal, paidTotalCustomerId, runSupportTool, type SupportScope } from "@/lib/ai-support-data";
 import { auth } from "@/lib/auth";
+import { normalizeOwnerRole } from "@/lib/owner";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -24,16 +25,19 @@ function addRetentionDays(date: Date) {
 async function authenticatedUser() {
   const session = await auth();
   if (!session?.user?.id) return null;
-  return prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
       id: true,
       name: true,
+      email: true,
       role: true,
       permissions: true,
       staffId: true,
     },
   });
+  if (!user) return null;
+  return { ...user, role: normalizeOwnerRole(user.email, user.role) };
 }
 
 async function expireOldConversations() {

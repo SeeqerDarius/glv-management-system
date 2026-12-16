@@ -590,6 +590,7 @@ def build_body() -> str:
 
     body.append(section("11. Notifications, Customer Communications, and AI Support"))
     body.append(para("For a lifetime paid-total question containing a GLV customer ID, AI Support directly sums the paid figures across all accessible product accounts, including archived accounts, and links the customer profile."))
+    body.append(para("AI Support resolves the owner role using the same normalization as sign-in. Other administrators and staff retain their assigned permissions."))
     body.append(para("The system has computed in-app attention items for operators and persisted outbound customer messages. Customer documents and receipts queue exactly one enabled channel. Legal/document messages prefer email, then WhatsApp, then SMS; payment receipts prefer WhatsApp, then SMS, then email. With no email or phone, no outbound row is queued and staff use the in-system receipt/tracking record. Delivery preserves the selected channel and retries provider failures."))
     body.append(code_block("""
     AppShell loads protected page
