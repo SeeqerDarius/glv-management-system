@@ -123,6 +123,22 @@ export function ProductForm({
         <FieldError message={state.errors?.name} />
       </label>
 
+      <label className="block space-y-1">
+        <span className="text-sm font-medium text-gray-700">Product code</span>
+        <input
+          name="code"
+          defaultValue={product?.code ?? ""}
+          readOnly={Boolean(product)}
+          maxLength={18}
+          placeholder="e.g. MAT8"
+          className="w-full rounded border p-3 uppercase"
+        />
+        <span className="block text-xs text-gray-500">
+          {product ? "The code is permanent." : "Optional. Leave blank to generate a code automatically."}
+        </span>
+        <FieldError message={state.errors?.code} />
+      </label>
+
       <div className="space-y-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 p-4">
         <div className="flex items-start gap-3">
           <ProductImagePreview

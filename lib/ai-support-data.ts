@@ -114,6 +114,32 @@ export async function getCustomerPaidTotal(customerId: string, scope: SupportSco
   };
 }
 
+export function paidTotalAccountNumber(message: string) {
+  if (!/\b(paid|payments?|pay)\b/i.test(message) ||
+      !/\b(total|how much|altogether|overall)\b/i.test(message) ||
+      /\b(today|yesterday|week|month|year|since|between|during|last|this|on|before|after|from)\b/i.test(message)) return null;
+  const matches = message.match(/\bGLV\/ACC\/[A-Z0-9-]+\/\d{2}\/\d+\b/gi);
+  return matches?.length === 1 ? matches[0].toUpperCase() : null;
+}
+
+export async function getAccountPaidTotal(number: string, scope: SupportScope) {
+  const account = await prisma.customerAccount.findFirst({
+    where: {
+      customer: customerScope(scope, "MANAGE_CUSTOMERS", "MANAGE_ACCOUNTS"),
+      OR: [
+        { accountNumber: { equals: number, mode: "insensitive" } },
+        { numberAliases: { some: { number: { equals: number, mode: "insensitive" } } } },
+      ],
+    },
+    select: {
+      id: true, accountNumber: true, totalPaid: true, balance: true,
+      product: { select: { name: true } },
+      customer: { select: { fullName: true } },
+    },
+  });
+  return account;
+}
+
 export function paidTotalCustomerId(message: string) {
   // Only handle unqualified lifetime totals. Period questions need a payment query.
   if (!/\b(paid|payments?|pay)\b/i.test(message) ||

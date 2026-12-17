@@ -447,6 +447,13 @@ def build():
 
     doc.add_paragraph("AI Support", style="Heading 1")
     doc.add_paragraph(
+        "Each product has a permanent code, entered at creation or generated automatically. "
+        "Each product account has its own number, "
+        "such as GLV/ACC/MAT8/26/000001. Search for it on Accounts or ask AI Support "
+        "for the amount paid. A product correction changes the product code in the "
+        "number. The previous number remains searchable."
+    )
+    doc.add_paragraph(
         "The floating AI Support chat is available to signed-in staff and administrators. "
         "For a lifetime paid-total question with a GLV customer ID, it gives the total across "
         "the customer's product accounts directly and links the customer profile. "

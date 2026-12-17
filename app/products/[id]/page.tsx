@@ -90,6 +90,7 @@ export default async function ProductDetailsPage({
             </h1>
 
             <p className="mt-1 text-sm text-gray-500">{product.category}</p>
+            <p className="mt-1 text-sm text-gray-500">Product code: {product.code}</p>
 
             {product.description ? (
               <p className="mt-2 max-w-2xl text-sm text-gray-500">

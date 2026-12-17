@@ -147,6 +147,8 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   if (query) {
     filters.push({
       OR: [
+        { accountNumber: { contains: query, mode: "insensitive" } },
+        { numberAliases: { some: { number: { equals: query, mode: "insensitive" } } } },
         { customer: { fullName: { contains: query, mode: "insensitive" } } },
         { customer: { customerId: { contains: query, mode: "insensitive" } } },
         { product: { name: { contains: query, mode: "insensitive" } } },
@@ -201,6 +203,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   // ==========================================================================
   let accounts: Array<{
     id: string;
+    accountNumber: string;
     startDate: Date;
     expectedEndDate: Date;
     targetAmount: number;
@@ -259,6 +262,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
         : { skip: (currentPage - 1) * PAGE_SIZE, take: PAGE_SIZE }),
       select: {
         id: true,
+        accountNumber: true,
         startDate: true,
         expectedEndDate: true,
         targetAmount: true,
@@ -383,7 +387,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
         <input
           name="q"
           defaultValue={query}
-          placeholder="Search customer or product"
+          placeholder="Search account number, customer or product"
           className="rounded border p-3 md:col-span-2"
         />
 
@@ -504,6 +508,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
                       <p className="truncate text-sm text-gray-600">
                         {account.customer.fullName}
                       </p>
+                      <p className="break-all text-xs text-gray-500">{account.accountNumber}</p>
                     </div>
                   </div>
                 </div>
@@ -678,7 +683,10 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
                         className="size-9 bg-white"
                         previewTitle={account.product.name}
                       />
-                      <span className="truncate">{account.product.name}</span>
+                      <div className="min-w-0">
+                        <span className="block truncate">{account.product.name}</span>
+                        <span className="block text-xs text-gray-500">{account.accountNumber}</span>
+                      </div>
                     </div>
                   </td>
                   <td className="p-3">{formatMoney(account.totalPaid)}</td>

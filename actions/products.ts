@@ -1,6 +1,6 @@
 "use server";
 
-import { UserPermission } from "@prisma/client";
+import { Prisma, UserPermission } from "@prisma/client";
 import { del, put } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -12,6 +12,7 @@ import { verifyAdminDeleteConfirmation } from "@/lib/admin-delete";
 export type ProductFormState = {
   errors?: {
     name?: string;
+    code?: string;
     category?: string;
     costPrice?: string;
     dailyAmount?: string;
@@ -306,6 +307,10 @@ export async function createProduct(
     return { errors: validated.errors };
   }
   const productData = validated.data;
+  const code = cleanInput(formData.get("code")).toUpperCase();
+  if (code && !/^[A-Z0-9][A-Z0-9-]{1,17}$/.test(code)) {
+    return { errors: { code: "Use 2 to 18 letters, numbers or hyphens." } };
+  }
 
   const duplicate = await findSimilarProduct(
     productData.name,
@@ -336,6 +341,7 @@ export async function createProduct(
     const createdProduct = await tx.product.create({
       data: {
         ...productData,
+        ...(code ? { code } : {}),
         imageUrl: imageResult.imageUrl,
         active,
       },
@@ -352,7 +358,11 @@ export async function createProduct(
     });
 
     return createdProduct;
+  }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return null;
+    throw error;
   });
+  if (!product) return { errors: { code: "This product code is already in use." } };
 
   revalidatePath("/products");
   revalidatePath("/accounts/new");

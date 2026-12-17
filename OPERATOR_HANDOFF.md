@@ -1,5 +1,21 @@
 # GLV Management System Operator Handoff
 
+## Product account numbers
+
+- Each product has a permanent code. Enter an optional code when creating a
+  product, or let GLV generate one from its name. Generated duplicates receive
+  a numeric suffix. The product detail page displays the code.
+- Each product account receives a number such as `GLV/ACC/MAT8/26/000001`.
+  The year comes from its creation date and the serial is allocated by a
+  database sequence. Existing accounts receive numbers in creation order.
+- Accounts shows and searches the number. GLV AI can answer lifetime paid
+  questions using it within the signed-in user's access scope.
+- Correcting the product changes the product part of the account number.
+  The previous number remains searchable as an alias for that account.
+- Apply migration `20261217120000_add_product_account_numbers` with
+  `npm run db:deploy` before releasing the application. It backfills codes and
+  numbers without removing existing records. Back up the database first.
+
 ## Dashboard figure reference
 
 - `docs/GLV_Dashboard_and_Business_Overview_Guide.pdf` explains every administrator

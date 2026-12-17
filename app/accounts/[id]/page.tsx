@@ -254,6 +254,7 @@ export default async function AccountDetailsPage({
             <p className="mt-1 text-sm text-gray-600">
               Account for {account.customer.fullName}
             </p>
+            <p className="mt-1 break-all text-sm text-gray-600">{account.accountNumber}</p>
           </div>
         </div>
 

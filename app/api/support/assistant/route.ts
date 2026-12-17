@@ -6,7 +6,7 @@ import {
   type SupportMessage,
   type SupportSource,
 } from "@/lib/ai-support";
-import { getCustomerPaidTotal, paidTotalCustomerId, runSupportTool, type SupportScope } from "@/lib/ai-support-data";
+import { getAccountPaidTotal, getCustomerPaidTotal, paidTotalAccountNumber, paidTotalCustomerId, runSupportTool, type SupportScope } from "@/lib/ai-support-data";
 import { auth } from "@/lib/auth";
 import { normalizeOwnerRole } from "@/lib/owner";
 import { prisma } from "@/lib/prisma";
@@ -137,7 +137,17 @@ export async function POST(request: Request) {
 
   try {
     const customerId = paidTotalCustomerId(message);
-    const result = customerId ? await (async () => {
+    const accountNumber = paidTotalAccountNumber(message);
+    const result = accountNumber ? await (async () => {
+      const account = await getAccountPaidTotal(accountNumber, scope);
+      if (!account) return { reply: "I couldn't find that account in your accessible records. Check the account number or ask an admin about access.", sources: [] };
+      const currency = settings?.defaultCurrency || "GHS";
+      const amount = account.totalPaid.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return {
+        reply: `${account.customer.fullName} has paid ${currency} ${amount} on ${account.product.name} (${account.accountNumber}).`,
+        sources: [{ label: "Account details", href: `/accounts/${account.id}` }],
+      };
+    })() : customerId ? await (async () => {
       const customer = await getCustomerPaidTotal(customerId, scope);
       if (!customer) return { reply: "I couldn't find that customer in your accessible records. Check the customer ID or ask an admin about access.", sources: [] };
       const currency = settings?.defaultCurrency || "GHS";
