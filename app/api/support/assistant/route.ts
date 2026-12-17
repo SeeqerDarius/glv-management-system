@@ -6,7 +6,7 @@ import {
   type SupportMessage,
   type SupportSource,
 } from "@/lib/ai-support";
-import { getAccountPaidTotal, getCustomerPaidTotal, getSupportAccountDetails, paidTotalAccountNumber, paidTotalCustomerId, runSupportTool, type SupportScope } from "@/lib/ai-support-data";
+import { getAccountPaidTotal, getCustomerPaidTotal, getSupportAccountDetails, getSupportStaffDetails, paidTotalAccountNumber, paidTotalCustomerId, runSupportTool, type SupportScope } from "@/lib/ai-support-data";
 import { supportAccountIdentifier } from "@/lib/ai-account-lookup";
 import { auth } from "@/lib/auth";
 import { normalizeOwnerRole } from "@/lib/owner";
@@ -160,7 +160,14 @@ export async function POST(request: Request) {
       };
     })() : accountIdentifier ? await (async () => {
       const account = await getSupportAccountDetails(accountIdentifier, scope);
-      if (!account) return { reply: "I couldn't find that account in your accessible records. Check the ID or ask an admin about access.", sources: [] };
+      if (!account) {
+        const staff = await getSupportStaffDetails(accountIdentifier, scope);
+        if (staff) return {
+          reply: `This ID belongs to the staff profile for ${staff.fullName} (${staff.code}). The profile is ${staff.active ? "active" : "inactive"}.`,
+          sources: [{ label: "Staff profile", href: `/staff/${staff.id}` }],
+        };
+        return { reply: "I couldn't find an accessible account or staff profile for that ID. Check the ID or ask an admin about access.", sources: [] };
+      }
       const money = (value: number) => `${settings?.defaultCurrency || "GHS"} ${value.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       return {
         reply: `Account ${account.accountNumber} belongs to ${account.customer.fullName} (${account.customer.customerId}) for ${account.product.name}. Status: ${account.status}. Paid: ${money(account.totalPaid)} of ${money(account.targetAmount)}. Balance: ${money(account.balance)}. Delivery: ${account.deliveryStatus}.`,

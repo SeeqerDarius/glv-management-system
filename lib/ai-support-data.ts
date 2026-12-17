@@ -160,6 +160,18 @@ export async function getSupportAccountDetails(identifier: string, scope: Suppor
   return account;
 }
 
+export function canLookupSupportStaff(scope: SupportScope) {
+  return hasPermission(scope, "VIEW_STAFF");
+}
+
+export async function getSupportStaffDetails(identifier: string, scope: SupportScope) {
+  if (!/^c[a-z0-9]{24}$/.test(identifier) || !canLookupSupportStaff(scope)) return null;
+  return prisma.staff.findUnique({
+    where: { id: identifier },
+    select: { id: true, code: true, fullName: true, active: true },
+  });
+}
+
 export function paidTotalCustomerId(message: string) {
   // Only handle unqualified lifetime totals. Period questions need a payment query.
   if (!/\b(paid|payments?|pay)\b/i.test(message) ||
