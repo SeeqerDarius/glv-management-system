@@ -356,71 +356,6 @@ export default async function StaffDetailsPage({
         </section>
       ) : null}
 
-      {canViewAudit ? (
-        <section id="staff-activity" className="rounded-lg border bg-white">
-          <div className="border-b p-5">
-            <h2 className="text-base font-semibold text-gray-950">Staff activity audit log</h2>
-            <p className="mt-1 text-sm text-gray-600">
-              Recorded actions performed using this staff member&apos;s login.
-            </p>
-          </div>
-          {activities.length ? (
-            <>
-              <div className="overflow-x-auto">
-                <table className="min-w-[560px] w-full text-left text-sm">
-                  <thead className="bg-gray-100 text-gray-700">
-                    <tr>
-                      <th className="p-3 font-medium">Date and time</th>
-                      <th className="p-3 font-medium">Action</th>
-                      <th className="p-3 font-medium">Record type</th>
-                      <th className="p-3 font-medium">Record reference</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {activities.map((activity) => (
-                      <tr key={activity.id} className="border-t">
-                        <td className="whitespace-nowrap p-3">{formatDateTime(activity.createdAt)}</td>
-                        <td className="p-3">
-                          {activity.action.toLowerCase().replaceAll("_", " ")}
-                          {activityDetails(activity.oldValue).length || activityDetails(activity.newValue).length ? (
-                            <details className="mt-1 text-xs text-gray-600">
-                              <summary className="cursor-pointer text-green-700">Details</summary>
-                              {activityDetails(activity.oldValue).length ? (
-                                <p className="mt-1 break-words">Before: {activityDetails(activity.oldValue).join(", ")}</p>
-                              ) : null}
-                              {activityDetails(activity.newValue).length ? (
-                                <p className="mt-1 break-words">After: {activityDetails(activity.newValue).join(", ")}</p>
-                              ) : null}
-                            </details>
-                          ) : null}
-                        </td>
-                        <td className="p-3">{activity.entity}</td>
-                        <td className="break-all p-3 text-xs text-gray-600">{activity.entityId}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-sm">
-                <span>{activityCount} recorded actions, page {currentActivityPage} of {lastActivityPage}</span>
-                <div className="flex gap-3">
-                  {currentActivityPage > 1 ? (
-                    <Link className="text-green-700 underline" href={`/staff/${staff.id}?activityPage=${currentActivityPage - 1}#staff-activity`}>Previous</Link>
-                  ) : null}
-                  {currentActivityPage < lastActivityPage ? (
-                    <Link className="text-green-700 underline" href={`/staff/${staff.id}?activityPage=${currentActivityPage + 1}#staff-activity`}>Next</Link>
-                  ) : null}
-                </div>
-              </div>
-            </>
-          ) : (
-            <p className="p-5 text-sm text-gray-600">
-              {activityUserId ? "No recorded actions for this login." : "This staff member has no linked login."}
-            </p>
-          )}
-        </section>
-      ) : null}
-
       {canManageStaff ? (
       <section className="rounded-lg border bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5">
@@ -515,6 +450,71 @@ export default async function StaffDetailsPage({
           ) : null}
         </div>
       </section>
+      {canViewAudit ? (
+        <section id="staff-activity" className="rounded-lg border bg-white">
+          <div className="border-b p-5">
+            <h2 className="text-base font-semibold text-gray-950">Staff activity audit log</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Recorded actions performed using this staff member&apos;s login.
+            </p>
+          </div>
+          {activities.length ? (
+            <>
+              <div className="overflow-x-auto">
+                <table className="min-w-[560px] w-full text-left text-sm">
+                  <thead className="bg-gray-100 text-gray-700">
+                    <tr>
+                      <th className="p-3 font-medium">Date and time</th>
+                      <th className="p-3 font-medium">Action</th>
+                      <th className="p-3 font-medium">Record type</th>
+                      <th className="p-3 font-medium">Record reference</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activities.map((activity) => (
+                      <tr key={activity.id} className="border-t">
+                        <td className="whitespace-nowrap p-3">{formatDateTime(activity.createdAt)}</td>
+                        <td className="p-3">
+                          {activity.action.toLowerCase().replaceAll("_", " ")}
+                          {activityDetails(activity.oldValue).length || activityDetails(activity.newValue).length ? (
+                            <details className="mt-1 text-xs text-gray-600">
+                              <summary className="cursor-pointer text-green-700">Details</summary>
+                              {activityDetails(activity.oldValue).length ? (
+                                <p className="mt-1 break-words">Before: {activityDetails(activity.oldValue).join(", ")}</p>
+                              ) : null}
+                              {activityDetails(activity.newValue).length ? (
+                                <p className="mt-1 break-words">After: {activityDetails(activity.newValue).join(", ")}</p>
+                              ) : null}
+                            </details>
+                          ) : null}
+                        </td>
+                        <td className="p-3">{activity.entity}</td>
+                        <td className="break-all p-3 text-xs text-gray-600">{activity.entityId}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-sm">
+                <span>{activityCount} recorded actions, page {currentActivityPage} of {lastActivityPage}</span>
+                <div className="flex gap-3">
+                  {currentActivityPage > 1 ? (
+                    <Link className="text-green-700 underline" href={`/staff/${staff.id}?activityPage=${currentActivityPage - 1}#staff-activity`}>Previous</Link>
+                  ) : null}
+                  {currentActivityPage < lastActivityPage ? (
+                    <Link className="text-green-700 underline" href={`/staff/${staff.id}?activityPage=${currentActivityPage + 1}#staff-activity`}>Next</Link>
+                  ) : null}
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="p-5 text-sm text-gray-600">
+              {activityUserId ? "No recorded actions for this login." : "This staff member has no linked login."}
+            </p>
+          )}
+        </section>
+      ) : null}
+
     </div>
   );
 }

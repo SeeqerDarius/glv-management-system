@@ -589,7 +589,7 @@ def build_body() -> str:
     ], [2400, 6960]))
 
     body.append(section("11. Notifications, Customer Communications, and AI Support"))
-    body.append(para("Staff profiles show a paginated audit log of recorded actions by the linked login. View Staff and View Audit Logs permissions are required. Ordinary page views are not recorded."))
+    body.append(para("Staff profiles show a paginated audit log below Salary Payment History of recorded actions by the linked login. View Staff and View Audit Logs permissions are required. Ordinary page views are not recorded."))
     body.append(para("Product codes can be entered when creating a product or generated automatically. Product accounts have a unique number containing the permanent product code, creation year, and sequence. Product corrections retain the old number as a searchable alias. Apply the account number migration before releasing the application."))
     body.append(para("For a lifetime paid-total question containing a GLV customer ID, AI Support directly sums the paid figures across all accessible product accounts, including archived accounts, and links the customer profile."))
     body.append(para("AI Support resolves the owner role using the same normalization as sign-in. Other administrators and staff retain their assigned permissions."))

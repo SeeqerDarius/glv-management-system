@@ -447,7 +447,7 @@ def build():
 
     doc.add_paragraph("AI Support", style="Heading 1")
     doc.add_paragraph(
-        "Staff profiles show a paginated audit log of actions recorded under the "
+        "Staff profiles show a paginated audit log below Salary Payment History of actions recorded under the "
         "staff member's login. Viewing it requires View Staff and View Audit Logs "
         "permissions. Ordinary page views are not recorded in this log."
     )

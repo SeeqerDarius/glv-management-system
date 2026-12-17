@@ -2,7 +2,7 @@
 
 ## Staff activity audit log
 
-- Open a staff profile to see recorded actions by that staff member's linked
+- Open a staff profile and scroll below Salary Payment History to see recorded actions by that staff member's linked
   login. The log is paginated and shows the action, time, record type and
   reference. It requires both View Staff and View Audit Logs permissions.
 - Actions that were never audited, including ordinary page views, do not appear.
