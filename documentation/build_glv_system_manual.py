@@ -447,6 +447,11 @@ def build():
 
     doc.add_paragraph("AI Support", style="Heading 1")
     doc.add_paragraph(
+        "Staff profiles show a paginated audit log of actions recorded under the "
+        "staff member's login. Viewing it requires View Staff and View Audit Logs "
+        "permissions. Ordinary page views are not recorded in this log."
+    )
+    doc.add_paragraph(
         "Each product has a permanent code, entered at creation or generated automatically. "
         "Each product account has its own number, "
         "such as GLV/ACC/MAT8/26/000001. Search for it on Accounts or ask AI Support "

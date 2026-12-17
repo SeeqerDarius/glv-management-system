@@ -1,5 +1,15 @@
 # GLV Management System Operator Handoff
 
+## Staff activity audit log
+
+- Open a staff profile to see recorded actions by that staff member's linked
+  login. The log is paginated and shows the action, time, record type and
+  reference. It requires both View Staff and View Audit Logs permissions.
+- Actions that were never audited, including ordinary page views, do not appear.
+  Staff without a linked login have no activity to display.
+- Migration `20261217130000_index_staff_audit_activity` indexes the audit
+  log by user and time for profile lookups.
+
 ## Product account numbers
 
 - Each product has a permanent code. Enter an optional code when creating a

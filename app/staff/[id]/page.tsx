@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BackButton } from "@/components/back-button";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { UserPermission } from "@prisma/client";
 import {
   ArrowLeft,
   CalendarDays,
@@ -18,7 +19,7 @@ import { formatMoney } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { permissionLabels } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { isSuperAdminRole } from "@/lib/roles";
+import { hasPermission, isSuperAdminRole } from "@/lib/roles";
 import { resendStaffLoginSms } from "@/actions/staff";
 import { PlainSubmitButton } from "@/components/ui/plain-submit-button";
 
@@ -26,7 +27,7 @@ type StaffDetailsPageProps = {
   params: Promise<{
     id: string;
   }>;
-  searchParams?: Promise<{ sms?: string }>;
+  searchParams?: Promise<{ sms?: string; activityPage?: string }>;
 };
 
 function formatDate(date: Date) {
@@ -47,6 +48,26 @@ function formatDateTime(date: Date) {
   }).format(date);
 }
 
+const activityDetailKeys = new Set([
+  "amount", "previousBalance", "newBalance", "balance", "totalPaid", "status",
+  "receiptNo", "accountNumber", "customerId", "productId", "productName",
+  "staffId", "staffCode", "method", "paymentDate", "reason", "name", "fullName",
+]);
+
+function activityDetails(value: string | null) {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+    return Object.entries(parsed as Record<string, unknown>)
+      .filter(([key, entry]) => activityDetailKeys.has(key) &&
+        (typeof entry === "string" || typeof entry === "number"))
+      .map(([key, entry]) => `${key}: ${String(entry).slice(0, 160)}`);
+  } catch {
+    return [];
+  }
+}
+
 const staffSmsNotices: Record<string, string> = {
   queued: "The sign-in link SMS was queued. Check Settings > SMS for provider status; queued does not confirm delivery.",
   paused: "SMS notifications are paused. Enable them in Settings > SMS, then resend the link.",
@@ -61,9 +82,14 @@ export default async function StaffDetailsPage({
   searchParams,
 }: StaffDetailsPageProps) {
   const { id } = await params;
-  const smsNotice = searchParams ? (await searchParams).sms : undefined;
+  const query = searchParams ? await searchParams : {};
+  const smsNotice = query.sms;
   const session = await auth();
 
+  if (!hasPermission(session?.user?.role, session?.user?.permissions, UserPermission.VIEW_STAFF)) {
+    redirect("/dashboard");
+  }
+  const canViewAudit = hasPermission(session?.user?.role, session?.user?.permissions, UserPermission.VIEW_AUDIT_LOGS);
   const canManageStaff = isSuperAdminRole(session?.user?.role);
   const staff = await prisma.staff.findUnique({
     where: {
@@ -102,6 +128,26 @@ export default async function StaffDetailsPage({
   if (!staff) {
     notFound();
   }
+
+  const activityPage = /^\d{1,7}$/.test(query.activityPage ?? "")
+    ? Math.max(1, Number(query.activityPage))
+    : 1;
+  const activityPageSize = 25;
+  const activityUserId = canViewAudit ? staff.user?.id : undefined;
+  const activityCount = activityUserId
+    ? await prisma.auditLog.count({ where: { userId: activityUserId } })
+    : 0;
+  const lastActivityPage = Math.max(1, Math.ceil(activityCount / activityPageSize));
+  const currentActivityPage = Math.min(activityPage, lastActivityPage);
+  const activities = activityUserId
+    ? await prisma.auditLog.findMany({
+        where: { userId: activityUserId },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (currentActivityPage - 1) * activityPageSize,
+        take: activityPageSize,
+        select: { id: true, action: true, entity: true, entityId: true, createdAt: true, oldValue: true, newValue: true },
+      })
+    : [];
 
   const permissions = staff.user?.permissions ?? [];
   const salaryPaid = staff.salaryPayments.reduce(
@@ -307,6 +353,71 @@ export default async function StaffDetailsPage({
                 {staffSmsNotices[smsNotice] ?? "Unable to send the sign-in link SMS."}
             </p>
           ) : null}
+        </section>
+      ) : null}
+
+      {canViewAudit ? (
+        <section id="staff-activity" className="rounded-lg border bg-white">
+          <div className="border-b p-5">
+            <h2 className="text-base font-semibold text-gray-950">Staff activity audit log</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Recorded actions performed using this staff member&apos;s login.
+            </p>
+          </div>
+          {activities.length ? (
+            <>
+              <div className="overflow-x-auto">
+                <table className="min-w-[560px] w-full text-left text-sm">
+                  <thead className="bg-gray-100 text-gray-700">
+                    <tr>
+                      <th className="p-3 font-medium">Date and time</th>
+                      <th className="p-3 font-medium">Action</th>
+                      <th className="p-3 font-medium">Record type</th>
+                      <th className="p-3 font-medium">Record reference</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activities.map((activity) => (
+                      <tr key={activity.id} className="border-t">
+                        <td className="whitespace-nowrap p-3">{formatDateTime(activity.createdAt)}</td>
+                        <td className="p-3">
+                          {activity.action.toLowerCase().replaceAll("_", " ")}
+                          {activityDetails(activity.oldValue).length || activityDetails(activity.newValue).length ? (
+                            <details className="mt-1 text-xs text-gray-600">
+                              <summary className="cursor-pointer text-green-700">Details</summary>
+                              {activityDetails(activity.oldValue).length ? (
+                                <p className="mt-1 break-words">Before: {activityDetails(activity.oldValue).join(", ")}</p>
+                              ) : null}
+                              {activityDetails(activity.newValue).length ? (
+                                <p className="mt-1 break-words">After: {activityDetails(activity.newValue).join(", ")}</p>
+                              ) : null}
+                            </details>
+                          ) : null}
+                        </td>
+                        <td className="p-3">{activity.entity}</td>
+                        <td className="break-all p-3 text-xs text-gray-600">{activity.entityId}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-sm">
+                <span>{activityCount} recorded actions, page {currentActivityPage} of {lastActivityPage}</span>
+                <div className="flex gap-3">
+                  {currentActivityPage > 1 ? (
+                    <Link className="text-green-700 underline" href={`/staff/${staff.id}?activityPage=${currentActivityPage - 1}#staff-activity`}>Previous</Link>
+                  ) : null}
+                  {currentActivityPage < lastActivityPage ? (
+                    <Link className="text-green-700 underline" href={`/staff/${staff.id}?activityPage=${currentActivityPage + 1}#staff-activity`}>Next</Link>
+                  ) : null}
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="p-5 text-sm text-gray-600">
+              {activityUserId ? "No recorded actions for this login." : "This staff member has no linked login."}
+            </p>
+          )}
         </section>
       ) : null}
 

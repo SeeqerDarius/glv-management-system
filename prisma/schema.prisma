@@ -490,6 +490,8 @@ model AuditLog {
   oldValue  String?
   newValue  String?
   createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 model Setting {
