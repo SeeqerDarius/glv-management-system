@@ -6,7 +6,8 @@ import {
   type SupportMessage,
   type SupportSource,
 } from "@/lib/ai-support";
-import { getAccountPaidTotal, getCustomerPaidTotal, paidTotalAccountNumber, paidTotalCustomerId, runSupportTool, type SupportScope } from "@/lib/ai-support-data";
+import { getAccountPaidTotal, getCustomerPaidTotal, getSupportAccountDetails, paidTotalAccountNumber, paidTotalCustomerId, runSupportTool, type SupportScope } from "@/lib/ai-support-data";
+import { supportAccountIdentifier } from "@/lib/ai-account-lookup";
 import { auth } from "@/lib/auth";
 import { normalizeOwnerRole } from "@/lib/owner";
 import { prisma } from "@/lib/prisma";
@@ -138,6 +139,7 @@ export async function POST(request: Request) {
   try {
     const customerId = paidTotalCustomerId(message);
     const accountNumber = paidTotalAccountNumber(message);
+    const accountIdentifier = supportAccountIdentifier(message);
     const result = accountNumber ? await (async () => {
       const account = await getAccountPaidTotal(accountNumber, scope);
       if (!account) return { reply: "I couldn't find that account in your accessible records. Check the account number or ask an admin about access.", sources: [] };
@@ -155,6 +157,14 @@ export async function POST(request: Request) {
       return {
         reply: `${customer.name} (${customer.customerId}) has paid ${currency} ${amount} in total across ${customer.accountCount} ${customer.accountCount === 1 ? "account" : "accounts"}.`,
         sources: [{ label: "Customer profile", href: `/customers/${customer.id}` }],
+      };
+    })() : accountIdentifier ? await (async () => {
+      const account = await getSupportAccountDetails(accountIdentifier, scope);
+      if (!account) return { reply: "I couldn't find that account in your accessible records. Check the ID or ask an admin about access.", sources: [] };
+      const money = (value: number) => `${settings?.defaultCurrency || "GHS"} ${value.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      return {
+        reply: `Account ${account.accountNumber} belongs to ${account.customer.fullName} (${account.customer.customerId}) for ${account.product.name}. Status: ${account.status}. Paid: ${money(account.totalPaid)} of ${money(account.targetAmount)}. Balance: ${money(account.balance)}. Delivery: ${account.deliveryStatus}.`,
+        sources: [{ label: "Account details", href: `/accounts/${account.id}` }],
       };
     })() : await requestSupportReply({
       systemPrompt,

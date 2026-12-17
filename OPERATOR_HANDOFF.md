@@ -435,6 +435,8 @@ workflows, reports, settings, and troubleshooting. Its approved live lookups
 cover customer accounts and recent payments, customer records created during
 supported periods, combined business snapshots, recorded customer collections,
 staff deposits, monthly staff performance, and account portfolio totals.
+AI Support can identify a single product account from its GLV account number or internal account ID. It returns the customer, product, status, paid amount, balance and delivery status with a link, subject to the signed-in user's customer access. An unknown or inaccessible ID returns a clear message.
+
 For an unqualified lifetime paid-total question containing one GLV customer ID,
 the server directly sums the paid figures across all that customer's product
 accounts, including archived accounts, and links the customer profile. The

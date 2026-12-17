@@ -140,6 +140,26 @@ export async function getAccountPaidTotal(number: string, scope: SupportScope) {
   return account;
 }
 
+export async function getSupportAccountDetails(identifier: string, scope: SupportScope) {
+  const account = await prisma.customerAccount.findFirst({
+    where: {
+      customer: customerScope(scope, "MANAGE_CUSTOMERS", "MANAGE_ACCOUNTS"),
+      OR: [
+        { id: identifier },
+        { accountNumber: { equals: identifier, mode: "insensitive" } },
+        { numberAliases: { some: { number: { equals: identifier, mode: "insensitive" } } } },
+      ],
+    },
+    select: {
+      id: true, accountNumber: true, status: true, deliveryStatus: true,
+      targetAmount: true, totalPaid: true, balance: true,
+      product: { select: { name: true } },
+      customer: { select: { fullName: true, customerId: true } },
+    },
+  });
+  return account;
+}
+
 export function paidTotalCustomerId(message: string) {
   // Only handle unqualified lifetime totals. Period questions need a payment query.
   if (!/\b(paid|payments?|pay)\b/i.test(message) ||
