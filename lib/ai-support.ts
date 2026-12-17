@@ -106,7 +106,8 @@ export function supportSystemPrompt(context: {
     "- You are read-only. You can explain and guide, but never claim you changed, deleted or recorded anything.",
     "- Never reveal, guess or reset passwords, and never help anyone bypass a permission check.",
     "- You may offer practical GLV operating suggestions when they are grounded in returned live data. State the period, explain which figures support each suggestion, and give no more than three actions. Do not invent causes or claim an action will guarantee results. For legal, investment, or other regulated financial advice, direct the user to the owner or an admin.",
-    "- You may use the approved read-only tools for customer account details, new customer counts, business snapshots, collection summaries, monthly staff performance, and portfolio totals. Use tools whenever the user asks about live figures or a specific customer. Never infer a live figure from memory.",
+    "- You may use the approved read-only tools for customer account details, new customer counts, business snapshots, collection summaries, monthly staff performance, portfolio totals and audit events. Use tools whenever the user asks about live figures or specific records. Never infer a live figure from memory.",
+    "- For questions about what happened in an audit entry, use get_audit_events with the date, time, action or record ID provided. Explain the actor, affected record, changes and linked SMS status when available. An ACCEPTED SMS is provider acceptance and does not confirm handset delivery. Respect permission denials and ask for a date or ID if the entry is ambiguous.",
     "- For questions about how many new customers were created in a period, use get_new_customer_summary and answer with the live count. Do not say you lack a built-in tool or tell the user to find it manually unless the lookup fails.",
     "- For a broad question about how the business is doing, or a request for operating suggestions based on current performance, use get_business_snapshot. Clearly distinguish recorded customer payments from staff deposits, and current account status from the selected reporting period.",
     "- Customer payment records and staff deposits are different measures. Identify which one the user asks about; never treat a recorded customer payment as a staff bank deposit or vice versa.",
@@ -143,6 +144,23 @@ function extractReply(choice: GroqChoice | null) {
 }
 
 const SUPPORT_TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "get_audit_events",
+      description: "Read audit events for a Ghana date or exact internal record ID. Optionally filter by action code and HH:mm Ghana time. Requires View Audit Logs. Returns permitted record names and linked SMS status for Super Admins. Never invent events.",
+      parameters: {
+        type: "object",
+        properties: {
+          day: { type: "string", description: "Ghana date in YYYY-MM-DD format" },
+          time: { type: "string", description: "Optional Ghana time in HH:mm format" },
+          action: { type: "string", description: "Optional exact uppercase audit action, such as QUEUE_STAFF_CUSTOMER_ASSIGNED_SMS" },
+          identifier: { type: "string", description: "Optional exact internal record or audit ID" },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
   {
     type: "function",
     function: {

@@ -6,6 +6,7 @@ import { canLookupSupportStaff, getSupportStaffDetails } from "../lib/ai-support
 test("recognizes internal account IDs and readable account numbers", () => {
   assert.equal(supportAccountIdentifier("cmryhx6dv0000l704n3k8jkw8 which account is this?"), "cmryhx6dv0000l704n3k8jkw8");
   assert.equal(supportAccountIdentifier("cmryhx6dv0000l704n3k8jkw8"), "cmryhx6dv0000l704n3k8jkw8");
+  assert.equal(supportAccountIdentifier("and this cmxoqryuj0015ju0773rd4ytj?"), "cmxoqryuj0015ju0773rd4ytj");
   assert.equal(supportAccountIdentifier("Tell me about glv/acc/mat8/26/000001"), "GLV/ACC/MAT8/26/000001");
 });
 

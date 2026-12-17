@@ -7,7 +7,7 @@ export function supportAccountIdentifier(message: string) {
   if (!matches || matches.length !== 1) return null;
   const identifier = matches[0];
   if (identifier.startsWith("GLV/") || /^GLV\//i.test(identifier)) return identifier.toUpperCase();
-  if (message.trim() === identifier || /\b(account|staff|profile|who|paid|payments?|balance|product|status)\b/i.test(message)) {
+  if (message.trim() === identifier || /\b(account|staff|customer|profile|who|paid|payments?|balance|product|status|and this|what about)\b/i.test(message)) {
     return identifier.toLowerCase();
   }
   return null;

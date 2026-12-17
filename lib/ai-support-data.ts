@@ -2,6 +2,7 @@ import { AccountStatus } from "@prisma/client";
 import { collectionTargetForRange } from "@/lib/collection-targets";
 import { getMonthlyStaffPerformanceReport } from "@/lib/monthly-staff-performance";
 import { prisma } from "@/lib/prisma";
+import { getSupportAuditEvents } from "@/lib/ai-audit-support";
 
 export type SupportSource = { label: string; href: string };
 export type SupportScope = {
@@ -169,6 +170,14 @@ export async function getSupportStaffDetails(identifier: string, scope: SupportS
   return prisma.staff.findUnique({
     where: { id: identifier },
     select: { id: true, code: true, fullName: true, active: true },
+  });
+}
+
+export async function getSupportCustomerById(identifier: string, scope: SupportScope) {
+  if (!/^c[a-z0-9]{24}$/.test(identifier)) return null;
+  return prisma.customer.findFirst({
+    where: { id: identifier, ...customerScope(scope, "MANAGE_CUSTOMERS", "MANAGE_ACCOUNTS") },
+    select: { id: true, customerId: true, fullName: true, _count: { select: { accounts: true } } },
   });
 }
 
@@ -456,6 +465,17 @@ export async function runSupportTool(name: string, rawArguments: unknown, scope:
     throw new Error("Invalid tool arguments");
   }
   const args = rawArguments as Record<string, unknown>;
+  if (name === "get_audit_events") {
+    if ((args.action !== undefined && typeof args.action !== "string") ||
+        (args.day !== undefined && typeof args.day !== "string") ||
+        (args.time !== undefined && typeof args.time !== "string") ||
+        (args.identifier !== undefined && typeof args.identifier !== "string")) throw new Error("Invalid audit filters");
+    return getSupportAuditEvents({
+      action: args.action as string | undefined, day: args.day as string | undefined,
+      time: args.time as string | undefined,
+      ids: typeof args.identifier === "string" ? [args.identifier.toLowerCase()] : [],
+    }, scope);
+  }
   if (name === "search_customer_accounts") {
     if (typeof args.identifier !== "string") throw new Error("Customer identifier required");
     return searchCustomerAccounts(args.identifier, scope);

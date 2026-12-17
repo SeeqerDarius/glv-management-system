@@ -437,6 +437,8 @@ supported periods, combined business snapshots, recorded customer collections,
 staff deposits, monthly staff performance, and account portfolio totals.
 AI Support can identify a single product account from its GLV account number or internal account ID. It returns the customer, product, status, paid amount, balance and delivery status with a link, subject to the signed-in user's customer access. An unknown or inaccessible ID returns a clear message. An internal staff ID identifies the staff profile when the user has View Staff permission. The answer links to that profile.
 
+AI Support can explain a copied audit entry or search audit events by date, action or internal record ID. It resolves permitted customer and staff names and describes recorded changes. View Audit Logs is required. Linked SMS status is available to Super Admins only. ACCEPTED confirms provider acceptance, not handset delivery. For an ambiguous result, narrow the date, time or record ID. Follow-up questions such as "and this [ID]?" can identify an accessible customer, staff profile or product account.
+
 For an unqualified lifetime paid-total question containing one GLV customer ID,
 the server directly sums the paid figures across all that customer's product
 accounts, including archived accounts, and links the customer profile. The
@@ -448,8 +450,8 @@ permissions required for other Admin and Staff users.
 New-customer counts use the
 customer record creation date, not the number of new product accounts. STAFF
 lookups are restricted to
-the signed-in user's linked staff profile and assigned customers. ADMIN and
-SUPER_ADMIN lookups are business-wide. The system executes only six named
+the signed-in user's linked staff profile and assigned customers. Other users receive business-wide customer data only with the relevant permissions.
+SUPER_ADMIN has business-wide access. The system executes only seven named
 read-only tools; model-generated tool names or arguments outside the allowlist
 are rejected. The assistant cannot edit records, record payments, send SMS, or
 otherwise take business actions.

@@ -6,8 +6,10 @@ import {
   type SupportMessage,
   type SupportSource,
 } from "@/lib/ai-support";
-import { getAccountPaidTotal, getCustomerPaidTotal, getSupportAccountDetails, getSupportStaffDetails, paidTotalAccountNumber, paidTotalCustomerId, runSupportTool, type SupportScope } from "@/lib/ai-support-data";
+import { getAccountPaidTotal, getCustomerPaidTotal, getSupportAccountDetails, getSupportCustomerById, getSupportStaffDetails, paidTotalAccountNumber, paidTotalCustomerId, runSupportTool, type SupportScope } from "@/lib/ai-support-data";
 import { supportAccountIdentifier } from "@/lib/ai-account-lookup";
+import { pastedAuditQuery } from "@/lib/ai-audit-query";
+import { formatAuditAnswer, getSupportAuditEvents } from "@/lib/ai-audit-support";
 import { auth } from "@/lib/auth";
 import { normalizeOwnerRole } from "@/lib/owner";
 import { prisma } from "@/lib/prisma";
@@ -137,10 +139,14 @@ export async function POST(request: Request) {
   };
 
   try {
+    const auditQuery = pastedAuditQuery(message);
     const customerId = paidTotalCustomerId(message);
     const accountNumber = paidTotalAccountNumber(message);
     const accountIdentifier = supportAccountIdentifier(message);
-    const result = accountNumber ? await (async () => {
+    const result = auditQuery ? await (async () => {
+      const audit = await getSupportAuditEvents(auditQuery, scope);
+      return { reply: formatAuditAnswer(audit), sources: audit.sources };
+    })() : accountNumber ? await (async () => {
       const account = await getAccountPaidTotal(accountNumber, scope);
       if (!account) return { reply: "I couldn't find that account in your accessible records. Check the account number or ask an admin about access.", sources: [] };
       const currency = settings?.defaultCurrency || "GHS";
@@ -166,7 +172,12 @@ export async function POST(request: Request) {
           reply: `This ID belongs to the staff profile for ${staff.fullName} (${staff.code}). The profile is ${staff.active ? "active" : "inactive"}.`,
           sources: [{ label: "Staff profile", href: `/staff/${staff.id}` }],
         };
-        return { reply: "I couldn't find an accessible account or staff profile for that ID. Check the ID or ask an admin about access.", sources: [] };
+        const customer = await getSupportCustomerById(accountIdentifier, scope);
+        if (customer) return {
+          reply: `This ID belongs to ${customer.fullName} (${customer.customerId}). Their profile has ${customer._count.accounts} product account(s).`,
+          sources: [{ label: "Customer profile", href: `/customers/${customer.id}` }],
+        };
+        return { reply: "I couldn't find an accessible account, staff or customer profile for that ID. Check the ID or ask an admin about access.", sources: [] };
       }
       const money = (value: number) => `${settings?.defaultCurrency || "GHS"} ${value.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       return {

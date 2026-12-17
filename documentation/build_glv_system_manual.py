@@ -461,6 +461,7 @@ def build():
     doc.add_paragraph(
         "The floating AI Support chat is available to signed-in staff and administrators. "
         "A single GLV account number or internal account ID returns the permitted account details directly, including customer, product, status, paid amount, balance and delivery status. The answer links to the account. An internal staff ID returns the staff name, code and active status with a profile link for users with View Staff permission. "
+        "For a copied audit entry or a question about an event, AI Support can explain the actor, permitted record names and recorded changes. View Audit Logs is required. Super Admins can also see linked SMS status. Provider acceptance does not confirm handset delivery. Narrow the date, time or record ID if multiple events match. Follow-up IDs can identify accessible customer, staff and product account profiles. "
         "For a lifetime paid-total question with a GLV customer ID, it gives the total across "
         "the customer's product accounts directly and links the customer profile. "
         "AI access uses the same owner role and permission rules as sign-in. "
