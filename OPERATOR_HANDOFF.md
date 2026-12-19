@@ -1,5 +1,15 @@
 # GLV Management System Operator Handoff
 
+## SMS provider rejection diagnostics
+
+- Notifications > SMS History and Delivery queue show the HTTP status and a
+  recognized rejection category when mNotify supplies one. Raw provider responses
+  are never saved because they may contain credentials or customer data.
+- An unrecognized response still shows the HTTP status. Check BMS or contact
+  mNotify support for the exact reason. Existing failed entries do not change.
+- Check provider records before retrying unknown outcomes. Provider acceptance
+  does not confirm handset delivery.
+
 ## Staff activity audit log
 
 - Open a staff profile and scroll below Salary Payment History to see recorded actions by that staff member's linked

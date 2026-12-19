@@ -183,6 +183,20 @@ test("BMS timeout, rejection, throttle and malformed success are handled safely"
     mock.restoreAll();
   }
 });
+
+test("BMS rejection details are categorized without exposing provider secrets", async () => {
+  process.env.MNOTIFY_API_KEY = "test-only-key";
+  process.env.MNOTIFY_SENDER_ID = "GODS LOVE V";
+  mock.method(globalThis, "fetch", async () => Response.json({
+    message: "OTP sender ID missing URL, key=test-only-key, recipient 0241234567",
+  }, { status: 403 }));
+  try {
+    await assert.rejects(sendSms("0241234567", "Test"), (error: unknown) =>
+      error instanceof SmsSendError && error.outcome === "FAILED" &&
+      error.message.includes("HTTP 403") && error.message.includes("OTP sender") &&
+      !error.message.includes("test-only-key") && !error.message.includes("0241234567"));
+  } finally { mock.restoreAll(); }
+});
 test("event queue respects toggle and unique event keys; a missing phone queues nothing", async () => {
   process.env.DATABASE_URL = "postgresql://test:test@localhost:1/test";
   // Plain delegate stubs avoid Prisma's dynamic proxy descriptors and any DB connection.
