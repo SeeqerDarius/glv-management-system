@@ -1,5 +1,12 @@
 # GLV Management System Operator Handoff
 
+## Manual SMS broadcast confirmation
+
+- Review broadcast locks the message while keeping it in the submitted form.
+  Choose Edit message to change the text before queuing or scheduling.
+- If an earlier attempt showed “Write a message before sending,” review the
+  Delivery queue before trying again. The validation error queues nothing.
+
 ## SMS provider rejection diagnostics
 
 - Notifications > SMS History and Delivery queue show the HTTP status and a

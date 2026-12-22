@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { sendSmsBroadcast, type SmsBroadcastState } from "@/actions/sms";
 import { appendSmsSupportFooter } from "@/lib/sms-message";
+import { SmsBroadcastMessageField } from "@/components/sms-broadcast-message-field";
 import { PlainSubmitButton } from "@/components/ui/plain-submit-button";
 
 const initialState: SmsBroadcastState = { status: "idle", message: "" };
@@ -63,16 +64,10 @@ export function SmsBroadcastForm({
       <input type="hidden" name="batchId" value={batchId} />
       <label className="block space-y-1">
         <span className="text-sm font-medium">Message</span>
-        <textarea
-          name="message"
+        <SmsBroadcastMessageField
           value={message}
-          onChange={(event) => { setMessage(event.target.value); setReviewing(false); }}
-          maxLength={612}
-          rows={5}
-          required
-          disabled={reviewing || pending || state.status === "success"}
-          placeholder="Write the message to send to this audience..."
-          className="w-full rounded-md border border-gray-300 p-3 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100 disabled:bg-gray-50"
+          onChange={(value) => { setMessage(value); setReviewing(false); }}
+          readOnly={reviewing || pending || state.status === "success"}
         />
       </label>
       <p className={`text-right text-xs ${finalMessage.length > 612 ? "text-red-700" : "text-gray-500"}`}>
