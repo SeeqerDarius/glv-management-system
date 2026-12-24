@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Fragment } from "react";
 import { redirect } from "next/navigation";
 import { UserPermission } from "@prisma/client";
 import {
@@ -178,7 +177,7 @@ function countMessage(value: string) {
       />
 
       {componentCount ? <p role="status" className="rounded bg-lime-50 p-3 text-sm">{countMessage(componentCount)}</p> : null}
-      {activeTab === "stock" ? <p className="text-sm text-gray-600">Expand a product to count its individual components. Finished stock shows assembled units. Use Individual items for a single list of physical items.</p> : null}
+      {activeTab === "stock" ? <p className="text-sm text-gray-600">Select Components on a product to count its individual items. Finished stock shows assembled units. Use Individual items for a single list of physical items.</p> : null}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
@@ -312,7 +311,7 @@ function countMessage(value: string) {
               <Link href={`/inventory/${row.productId}`} aria-label={`View inventory details for ${row.name}`} className="rounded border p-2"><Eye className="size-4" /></Link>
             </div>
             <p className="text-sm text-gray-600">Finished stock {row.stockOnHand} · Owed {row.unitsOwed} · To buy {row.shortfall}</p>
-            {!!componentsByProduct.get(row.productId)?.length ? <InventoryComponentCounts productId={row.productId} items={componentsByProduct.get(row.productId)!} /> :
+            {!!componentsByProduct.get(row.productId)?.length ? <InventoryComponentCounts productId={row.productId} productName={row.name} items={componentsByProduct.get(row.productId)!} /> :
               <div className="flex flex-wrap gap-2"><InventoryReceiveForm productId={row.productId} productName={row.name} stockOnHand={row.stockOnHand} suggestedQuantity={row.shortfall} returnTo="/inventory" />
                 <InventoryCountForm productId={row.productId} productName={row.name} stockOnHand={row.stockOnHand} returnTo="/inventory" /></div>}
           </article>)}
@@ -349,8 +348,7 @@ function countMessage(value: string) {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {rows.map((row) => (
-                  <Fragment key={row.productId}>
-                  <tr
+                  <tr key={row.productId}
                     className="transition-colors hover:bg-gray-50/70"
                   >
                     <td className="px-3 py-3">
@@ -401,6 +399,7 @@ function countMessage(value: string) {
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center justify-end gap-1">
+                        {!!componentsByProduct.get(row.productId)?.length && <InventoryComponentCounts productId={row.productId} productName={row.name} items={componentsByProduct.get(row.productId)!} />}
                         {!componentsByProduct.get(row.productId)?.length && <><InventoryReceiveForm
                           productId={row.productId}
                           productName={row.name}
@@ -425,12 +424,7 @@ function countMessage(value: string) {
                       </div>
                     </td>
                   </tr>
-                  {!!componentsByProduct.get(row.productId)?.length && <tr>
-                    <td colSpan={8} className="px-3 pb-3">
-                      <InventoryComponentCounts productId={row.productId} items={componentsByProduct.get(row.productId)!} />
-                    </td>
-                  </tr>}
-                  </Fragment>
+
                 ))}
               </tbody>
               {rows.length > 0 ? (

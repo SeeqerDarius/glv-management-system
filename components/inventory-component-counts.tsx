@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InventoryComponentsDialog } from "@/components/inventory-components-dialog";
 import { countComponentStock, linkAndCountComponent } from "@/actions/inventory-items";
 import { assemblableUnits } from "@/lib/product-components";
 
@@ -39,23 +40,19 @@ export function ComponentCountForm({ item, view = "stock" }: { item: InventoryCo
   </form>;
 }
 
-export function InventoryComponentCounts({ productId, items }: { productId: string; items: InventoryComponentCount[] }) {
+export function InventoryComponentCounts({ productId, productName, items }: { productId: string; productName: string; items: InventoryComponentCount[] }) {
   const possible = assemblableUnits(items.map((item) => ({ quantity: item.quantity, inventoryItemId: item.sourceId,
     stockOnHand: item.stockOnHand ?? 0 })));
-  return <details className="group min-w-0 rounded-lg border border-gray-200 bg-gray-50 text-left">
-    <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-green-800 focus-visible:outline-2 focus-visible:outline-green-700">
-      <span className="group-open:hidden">Show {items.length} component items</span>
-      <span className="hidden group-open:inline">Hide {items.length} component items</span>
-    </summary>
-    <div className="space-y-3 border-t border-gray-200 p-4">
+  return <InventoryComponentsDialog productName={productName} count={items.length}>
+    <div className="space-y-3 text-left">
       <p className="text-sm text-gray-600">Counts are shared across combos using the same stock source.</p>
       <p className="text-sm font-semibold text-green-800">{possible} additional combos can be assembled from these counts.</p>
-      <div className="grid gap-3 lg:grid-cols-2">{items.map((item) => <div key={item.key} className="@container min-w-0 space-y-3 rounded-lg border bg-white p-3">
+      <div className="grid gap-3 md:grid-cols-2">{items.map((item) => <div key={item.key} className="@container min-w-0 space-y-3 rounded-lg border bg-white p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><p className="font-medium">{item.name} · {item.quantity} per combo</p>
         <p className="text-sm text-gray-600">{item.stockOnHand === null ? "Stock not linked" : `${item.stockOnHand} in stock`}</p></div>
         <ComponentCountForm item={item} />
       </div>)}</div>
-      <Link href={`/products/${productId}/edit`} className="text-xs text-green-800 underline">Edit component links</Link>
+      <Link href={`/products/${productId}/edit`} className="text-sm text-green-800 underline">Edit component links</Link>
     </div>
-  </details>;
+  </InventoryComponentsDialog>;
 }
