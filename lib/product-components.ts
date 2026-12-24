@@ -53,3 +53,10 @@ export function assemblableUnits(items: { quantity: number; inventoryItemId: str
   if (!items.length || items.some((item) => (!item.inventoryItemId && !item.sourceProductId) || item.quantity < 1)) return 0;
   return Math.min(...items.map((item) => Math.floor(item.stockOnHand / item.quantity)));
 }
+
+export function resolveComponentSource(items: { id: string }[], products: { id: string }[]) {
+  if (items.length + products.length > 1) return { kind: "ambiguous" } as const;
+  if (items[0]) return { kind: "item", id: items[0].id } as const;
+  if (products[0]) return { kind: "product", id: products[0].id } as const;
+  return { kind: "create" } as const;
+}

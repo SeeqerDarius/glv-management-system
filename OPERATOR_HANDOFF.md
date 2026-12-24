@@ -2,6 +2,10 @@
 
 ## Product components and inventory assembly
 
+- Inventory > Products & components expands each combo into its required items, showing quantity per combo and the physical count for each item. Search also matches component names. Individual items shows each linked stock source once.
+- Use Save count with a reason to reconcile a linked item. For an unlinked item, Link and count creates component inventory using the saved item name and cost with the entered opening count. If a matching stock source already exists, it links without changing that source's count. If several match, choose the correct source in the product editor.
+- For Anwa Moo (6), expand the product to count cylinder, rice 5 kg, sardine, 1l oil and 2 burner stove. Each is required once per combo. Enter actual shelf counts; existing finished stock is kept separately. Assembly remains an explicit action in inventory details.
+
 - In Inventory > Component inventory, add individual items with their unit cost and opening stock. Receive stock or record a counted quantity with a reason. The recent movement list records these changes.
 - In Products > Create/Edit, add each item and its quantity per finished product. Link it to component inventory or an existing stocked product to enable assembly. The sum of quantity times unit cost sets the product cost price. Transport remains separate and layaway pricing still uses daily amount times duration. Products without items can retain a manually entered cost.
 - In Inventory, open a finished product to see its components and how many additional units can be assembled. Record assembly to deduct components and add finished stock in one transaction. Unlinked items prevent assembly. Existing finished stock and customer account prices stay unchanged.

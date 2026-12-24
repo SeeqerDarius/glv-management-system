@@ -18,6 +18,8 @@ import { auth } from "@/lib/auth";
 import { getInventory, getInventoryMovements } from "@/lib/inventory";
 import { ProductCategoryBadge } from "@/lib/product-categories";
 import { hasPermission } from "@/lib/roles";
+import { prisma } from "@/lib/prisma";
+import { ComponentCountForm, InventoryComponentCounts, type InventoryComponentCount } from "@/components/inventory-component-counts";
 
 type InventoryPageProps = {
   searchParams: Promise<{
@@ -28,6 +30,7 @@ type InventoryPageProps = {
     received?: string;
     corrected?: string;
     balance?: string;
+    componentCount?: string;
   }>;
 };
 
@@ -58,21 +61,37 @@ export default async function InventoryPage({
     redirect("/dashboard");
   }
 
-  const { q, tab, sort, error, received, corrected, balance } =
+  const { q, tab, sort, error, received, corrected, balance, componentCount } =
     await searchParams;
   const query = q?.trim() ?? "";
-  const activeTab = tab === "movements" ? "movements" : "stock";
+  const activeTab = tab === "movements" ? "movements" : tab === "items" ? "items" : "stock";
   const sortParam = sort ?? "";
   const selectedSort: InventorySort = isInventorySort(sortParam)
     ? sortParam
     : "name-az";
 
-  const [inventory, movements] = await Promise.all([
+  const [inventory, movements, componentProducts, inventoryItems] = await Promise.all([
     getInventory({ includeInactive: true }),
     activeTab === "movements"
       ? getInventoryMovements({ take: 200 })
       : Promise.resolve([]),
+    activeTab !== "movements" ? prisma.product.findMany({ select: {
+      id: true, name: true, stockOnHand: true,
+      components: { orderBy: { position: "asc" }, select: {
+        id: true, name: true, quantity: true,
+        inventoryItem: { select: { id: true, name: true, stockOnHand: true } },
+        sourceProduct: { select: { id: true, name: true, stockOnHand: true } },
+      } },
+    } }) : Promise.resolve([]),
+    activeTab === "items" ? prisma.inventoryItem.findMany({ select: { id: true, name: true, stockOnHand: true } }) : Promise.resolve([]),
   ]);
+
+  const componentsByProduct = new Map(componentProducts.map((product) => [product.id, product.components.map((part): InventoryComponentCount => ({
+    key: part.id, name: part.inventoryItem?.name ?? part.sourceProduct?.name ?? part.name, quantity: part.quantity,
+    source: part.inventoryItem ? "item" : part.sourceProduct ? "product" : null,
+    sourceId: part.inventoryItem?.id ?? part.sourceProduct?.id ?? null,
+    stockOnHand: part.inventoryItem?.stockOnHand ?? part.sourceProduct?.stockOnHand ?? null,
+  }))]));
 
   const needle = query.toLowerCase();
   const rows = inventory.rows
@@ -80,7 +99,8 @@ export default async function InventoryPage({
       (row) =>
         !needle ||
         row.name.toLowerCase().includes(needle) ||
-        row.category.toLowerCase().includes(needle)
+        row.category.toLowerCase().includes(needle) ||
+        componentsByProduct.get(row.productId)?.some((part) => part.name.toLowerCase().includes(needle))
     )
     .sort((a, b) => {
       switch (selectedSort) {
@@ -106,6 +126,37 @@ export default async function InventoryPage({
       )
     : movements;
 
+  const tabs = [
+    { key: "stock", label: "Products & components", href: "/inventory", icon: BoxesIcon },
+    { key: "items", label: "Individual items", href: "/inventory?tab=items", icon: BoxesIcon },
+    { key: "movements", label: "Movement History", href: "/inventory?tab=movements", icon: HistoryIcon },
+  ];
+
+function countMessage(value: string) {
+  if (value === "saved") return "Stock count saved.";
+  if (value === "linked") return "Existing stock linked. Its count was unchanged. Review it before counting.";
+  if (value === "ambiguous") return "Several stock items match. Choose the correct source in the product editor.";
+  return "Count could not be saved. Refresh and try again.";
+}
+  const referencedProducts = new Set(componentProducts.flatMap((product) => product.components.flatMap((part) => part.sourceProduct ? [part.sourceProduct.id] : [])));
+  const individualItems: InventoryComponentCount[] = [
+    ...inventoryItems.map((item): InventoryComponentCount => ({ key: `item:${item.id}`, name: item.name, quantity: 1, source: "item", sourceId: item.id, stockOnHand: item.stockOnHand })),
+    ...componentProducts.filter((product) => !product.components.length || referencedProducts.has(product.id))
+      .map((product): InventoryComponentCount => ({ key: `product:${product.id}`, name: product.name, quantity: 1, source: "product", sourceId: product.id, stockOnHand: product.stockOnHand })),
+  ].filter((item) => !needle || item.name.toLowerCase().includes(needle)).sort((a, b) => a.name.localeCompare(b.name));
+
+  if (activeTab === "items") return <div className="space-y-5">
+    <div><h1 className="text-2xl font-semibold">Inventory</h1><p className="text-sm text-gray-600">Count each physical stock item once, even when it belongs to several combos.</p></div>
+    <TabsNav label="Inventory views" activeKey={activeTab} items={tabs} />
+    {componentCount ? <p role="status" className="rounded bg-lime-50 p-3 text-sm">{countMessage(componentCount)}</p> : null}
+    <form className="flex gap-2"><input type="hidden" name="tab" value="items" /><input name="q" defaultValue={query} placeholder="Search individual items" className="rounded border bg-white p-2" /><button className="rounded border bg-white px-3">Search</button></form>
+    <Link href="/inventory/items" className="text-sm text-green-800 underline">Add or receive component inventory</Link>
+    <div className="grid gap-3 lg:grid-cols-2">{individualItems.map((item) => <article key={item.key} className="space-y-3 rounded-lg border bg-white p-4">
+      <h2 className="font-semibold">{item.name}</h2><p className="text-sm text-gray-600">{item.stockOnHand} in stock</p><ComponentCountForm item={item} view="items" />
+    </article>)}</div>
+    {!individualItems.length ? <p className="text-sm text-gray-600">No individual items match this search.</p> : null}
+  </div>;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -122,21 +173,11 @@ export default async function InventoryPage({
       <TabsNav
         label="Inventory views"
         activeKey={activeTab}
-        items={[
-          {
-            key: "stock",
-            label: "Stock On Hand",
-            href: "/inventory",
-            icon: BoxesIcon,
-          },
-          {
-            key: "movements",
-            label: "Movement History",
-            href: "/inventory?tab=movements",
-            icon: HistoryIcon,
-          },
-        ]}
+        items={tabs}
       />
+
+      {componentCount ? <p role="status" className="rounded bg-lime-50 p-3 text-sm">{countMessage(componentCount)}</p> : null}
+      {activeTab === "stock" ? <p className="text-sm text-gray-600">Expand a product to count its individual components. Finished stock shows assembled units. Use Individual items for a single list of physical items.</p> : null}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
@@ -274,7 +315,7 @@ export default async function InventoryPage({
                     Category
                   </th>
                   <th className="px-3 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-gray-400">
-                    In stock
+                    Finished stock
                   </th>
                   <th className="px-3 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-gray-400">
                     Owed
@@ -310,6 +351,7 @@ export default async function InventoryPage({
                           <p className="truncate font-medium text-gray-900">
                             {row.name}
                           </p>
+                          {!!componentsByProduct.get(row.productId)?.length && <InventoryComponentCounts productId={row.productId} items={componentsByProduct.get(row.productId)!} />}
                           {!row.active ? (
                             <span className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
                               Inactive
@@ -345,7 +387,7 @@ export default async function InventoryPage({
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        <InventoryReceiveForm
+                        {!componentsByProduct.get(row.productId)?.length && <><InventoryReceiveForm
                           productId={row.productId}
                           productName={row.name}
                           stockOnHand={row.stockOnHand}
@@ -357,11 +399,11 @@ export default async function InventoryPage({
                           productName={row.name}
                           stockOnHand={row.stockOnHand}
                           returnTo="/inventory"
-                        />
+                        /></>}
                         <Link
                           href={`/inventory/${row.productId}`}
-                          aria-label={`View stock history for ${row.name}`}
-                          title="Movement history"
+                          aria-label={`View inventory details for ${row.name}`}
+                          title="Inventory details and assembly"
                           className="group/view flex size-8 items-center justify-center rounded-md text-gray-400 transition-all duration-150 hover:bg-blue-50 hover:text-blue-600"
                         >
                           <Eye className="size-4 transition-transform duration-200 group-hover/view:scale-125 group-hover/view:-rotate-6" />

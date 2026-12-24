@@ -342,6 +342,11 @@ def build():
 
     doc.add_paragraph("Core Business Flow", style="Heading 2")
     doc.add_paragraph(
+        "Inventory > Products & components expands each combo to show the items needed per unit and their physical stock. "
+        "Save a count with a reason. Link and count creates a stock item for an unlinked component or links an existing match without changing its count. "
+        "Individual items lists each stock source once. Finished stock remains separate and assembly is recorded in inventory details."
+    )
+    doc.add_paragraph(
         "Products can contain multiple items. Add quantities and unit costs in the product editor to calculate the cost price. "
         "Create and receive individual items in Inventory > Component inventory, or link existing stocked products in the editor. "
         "Open the finished product in Inventory to record assembly. Assembly deducts component stock and increases finished stock. "

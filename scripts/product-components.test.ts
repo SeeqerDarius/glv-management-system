@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assemblableUnits, parseComponentCost, validateProductComponents } from "../lib/product-components";
+import { assemblableUnits, parseComponentCost, resolveComponentSource, validateProductComponents } from "../lib/product-components";
 
 test("costs are calculated in pesewas", () => {
   assert.equal(parseComponentCost("12.05"), 1205);
@@ -11,6 +11,13 @@ test("costs are calculated in pesewas", () => {
   ]);
   assert.ok("totalPesewas" in result);
   assert.equal(result.totalPesewas, 5420);
+});
+
+test("first counts reuse one matching stock source and reject ambiguous matches", () => {
+  assert.deepEqual(resolveComponentSource([], []), { kind: "create" });
+  assert.deepEqual(resolveComponentSource([{ id: "i" }], []), { kind: "item", id: "i" });
+  assert.deepEqual(resolveComponentSource([], [{ id: "p" }]), { kind: "product", id: "p" });
+  assert.deepEqual(resolveComponentSource([{ id: "i" }], [{ id: "p" }]), { kind: "ambiguous" });
 });
 
 test("invalid and duplicate component links are rejected", () => {
