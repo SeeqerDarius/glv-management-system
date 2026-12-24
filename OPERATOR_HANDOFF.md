@@ -2,6 +2,8 @@
 
 ## Product components and inventory assembly
 
+- Expand a product's component section below its inventory row. The section uses the full table width on desktop and stacked product cards on phones. Count and reason fields adapt to the available space.
+
 - Inventory > Products & components expands each combo into its required items, showing quantity per combo and the physical count for each item. Search also matches component names. Individual items shows each linked stock source once.
 - Use Save count with a reason to reconcile a linked item. For an unlinked item, Link and count creates component inventory using the saved item name and cost with the entered opening count. If a matching stock source already exists, it links without changing that source's count. If several match, choose the correct source in the product editor.
 - For Anwa Moo (6), expand the product to count cylinder, rice 5 kg, sardine, 1l oil and 2 burner stove. Each is required once per combo. Enter actual shelf counts; existing finished stock is kept separately. Assembly remains an explicit action in inventory details.

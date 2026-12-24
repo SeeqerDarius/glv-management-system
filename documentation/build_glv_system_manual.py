@@ -342,7 +342,8 @@ def build():
 
     doc.add_paragraph("Core Business Flow", style="Heading 2")
     doc.add_paragraph(
-        "Inventory > Products & components expands each combo to show the items needed per unit and their physical stock. "
+        "Inventory > Products & components expands each combo below its row to show the items needed per unit and their physical stock. "
+        "The expanded section uses the available width and adapts to phone screens. "
         "Save a count with a reason. Link and count creates a stock item for an unlinked component or links an existing match without changing its count. "
         "Individual items lists each stock source once. Finished stock remains separate and assembly is recorded in inventory details."
     )
