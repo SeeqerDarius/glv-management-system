@@ -109,6 +109,7 @@ export default async function InventoryPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
+        <Link href="/inventory/items" className="order-last rounded border bg-white px-4 py-2 text-sm font-medium">Component inventory</Link>
         <div>
           <h1 className="text-2xl font-semibold text-gray-950">Inventory</h1>
           <p className="mt-1 text-sm text-gray-500">

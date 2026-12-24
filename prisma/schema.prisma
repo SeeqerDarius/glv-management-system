@@ -199,7 +199,53 @@ model Product {
   // this, so a product only asks to be bought once stock runs out.
   stockOnHand    Int               @default(0)
   accounts       CustomerAccount[]
+  components     ProductComponent[] @relation("ProductComponents")
+  usedAsComponent ProductComponent[] @relation("ComponentSourceProduct")
   inventoryMovements InventoryMovement[]
+}
+
+/// Itemized cost of one sellable product. Quantities are per product unit.
+model ProductComponent {
+  id              String  @id @default(cuid())
+  productId       String
+  name            String
+  quantity        Int
+  unitCostPesewas Int
+  position        Int
+  inventoryItemId String?
+  inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  sourceProductId String?
+  sourceProduct   Product? @relation("ComponentSourceProduct", fields: [sourceProductId], references: [id], onDelete: Restrict)
+  product         Product @relation("ProductComponents", fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, position])
+  @@unique([productId, inventoryItemId])
+  @@unique([productId, sourceProductId])
+  @@index([sourceProductId])
+}
+
+/// Separately stocked items used to assemble sellable products.
+model InventoryItem {
+  id            String @id @default(cuid())
+  name          String @unique
+  unitCostPesewas Int
+  stockOnHand   Int @default(0)
+  components    ProductComponent[]
+  movements     InventoryItemMovement[]
+}
+
+model InventoryItemMovement {
+  id              String @id @default(cuid())
+  inventoryItemId String
+  delta           Int
+  balanceAfter    Int
+  reason          String
+  note            String?
+  createdBy       String
+  createdAt       DateTime @default(now())
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+
+  @@index([inventoryItemId, createdAt])
 }
 
 /// Every change to a product's stock on hand, so the count can always be

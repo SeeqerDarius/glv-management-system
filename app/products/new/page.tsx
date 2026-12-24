@@ -6,12 +6,14 @@ import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 
 export default async function NewProductPage() {
-  const [settings, categories] = await Promise.all([
+  const [settings, categories, inventoryItems, stockProducts] = await Promise.all([
     getSettings(),
     prisma.productCategory.findMany({
       where: { active: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
+    prisma.inventoryItem.findMany({ select: { id: true, name: true, unitCostPesewas: true }, orderBy: { name: "asc" } }),
+    prisma.product.findMany({ where: { active: true }, select: { id: true, name: true, costPrice: true }, orderBy: { name: "asc" } }),
   ]);
 
   return (
@@ -38,6 +40,8 @@ export default async function NewProductPage() {
         defaultDailyAmount={settings.defaultDailyCollection}
         defaultDuration={settings.installmentDurationDays}
         categories={categories.map((category) => category.name)}
+        inventoryItems={inventoryItems}
+        stockProducts={stockProducts}
       />
     </div>
   );

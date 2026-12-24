@@ -14,14 +14,17 @@ type EditProductPageProps = {
 export default async function EditProductPage({ params }: EditProductPageProps) {
   const { id } = await params;
 
-  const [product, categories] = await Promise.all([
+  const [product, categories, inventoryItems, stockProducts] = await Promise.all([
     prisma.product.findUnique({
       where: { id },
+      include: { components: { orderBy: { position: "asc" } } },
     }),
     prisma.productCategory.findMany({
       where: { active: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
+    prisma.inventoryItem.findMany({ select: { id: true, name: true, unitCostPesewas: true }, orderBy: { name: "asc" } }),
+    prisma.product.findMany({ where: { id: { not: id } }, select: { id: true, name: true, costPrice: true }, orderBy: { name: "asc" } }),
   ]);
 
   if (!product) {
@@ -51,6 +54,8 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
         product={product}
         submitLabel="Save Changes"
         categories={categories.map((category) => category.name)}
+        inventoryItems={inventoryItems}
+        stockProducts={stockProducts}
       />
     </div>
   );

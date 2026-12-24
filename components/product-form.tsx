@@ -15,13 +15,16 @@ import { Button } from "@/components/ui/button";
 import { GlvLoading } from "@/components/glv-loading";
 import { ProductImagePreview } from "@/components/product-image-preview";
 import { productCategories } from "@/lib/product-categories";
+import { parseComponentCost } from "@/lib/product-components";
 
 type ProductFormProps = {
   action: (
     state: ProductFormState,
     formData: FormData
   ) => Promise<ProductFormState>;
-  product?: Product;
+  product?: Product & { components?: { name: string; quantity: number; unitCostPesewas: number; inventoryItemId: string | null; sourceProductId: string | null }[] };
+  inventoryItems?: { id: string; name: string; unitCostPesewas: number }[];
+  stockProducts?: { id: string; name: string; costPrice: number }[];
   submitLabel: string;
   defaultDailyAmount?: number;
   defaultDuration?: number;
@@ -48,6 +51,8 @@ export function ProductForm({
   defaultDailyAmount = 0,
   defaultDuration = 184,
   categories,
+  inventoryItems = [],
+  stockProducts = [],
 }: ProductFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
   const [dailyAmount, setDailyAmount] = useState(
@@ -55,6 +60,17 @@ export function ProductForm({
   );
   const [duration, setDuration] = useState(product?.duration ?? defaultDuration);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [manualCost, setManualCost] = useState(String(product?.costPrice ?? ""));
+  const [items, setItems] = useState(() => (product?.components ?? []).map((item, index) => ({
+    key: index, name: item.name, quantity: String(item.quantity), unitCost: (item.unitCostPesewas / 100).toFixed(2), inventoryItemId: item.inventoryItemId ?? "", sourceProductId: item.sourceProductId ?? "",
+  })));
+  const [nextItemKey, setNextItemKey] = useState(items.length);
+  const itemTotal = items.reduce((total, item) =>
+    total + (parseComponentCost(item.unitCost) ?? 0) * (Number(item.quantity) || 0), 0);
+
+  function changeItem(key: number, field: "name" | "quantity" | "unitCost", value: string) {
+    setItems((current) => current.map((item) => item.key === key ? { ...item, [field]: value } : item));
+  }
 
   const calculatedLayawayPrice = useMemo(() => {
     return dailyAmount * duration;
@@ -206,6 +222,50 @@ export function ProductForm({
         <FieldError message={state.errors?.category} />
       </label>
 
+      <section className="space-y-3 rounded-lg border bg-gray-50 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="font-semibold text-gray-950">Product items and costs</h2>
+            <p className="text-sm text-gray-600">List the items in one product. Their quantities and unit costs make up its cost price.</p>
+          </div>
+          <button type="button" className="rounded border bg-white px-3 py-2 text-sm font-medium" disabled={items.length >= 100}
+            onClick={() => {
+              setItems((current) => [...current, { key: nextItemKey, name: "", quantity: "1", unitCost: "", inventoryItemId: "", sourceProductId: "" }]);
+              setNextItemKey((key) => key + 1);
+            }}>Add item</button>
+        </div>
+        <input type="hidden" name="components" value={JSON.stringify(items.map(({ name, quantity, unitCost, inventoryItemId, sourceProductId }) => ({ name, quantity, unitCost, inventoryItemId, sourceProductId })))} />
+        {items.map((item, index) => (
+          <div key={item.key} className="grid gap-2 rounded border bg-white p-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
+            <label className="space-y-1 text-sm sm:col-span-full">Inventory item
+              <select className="w-full rounded border p-2" value={item.inventoryItemId ? `item:${item.inventoryItemId}` : item.sourceProductId ? `product:${item.sourceProductId}` : ""} onChange={(event) => {
+                const value = event.target.value;
+                const selected = inventoryItems.find((entry) => `item:${entry.id}` === value);
+                const product = stockProducts.find((entry) => `product:${entry.id}` === value);
+                setItems((current) => current.map((row) => row.key === item.key ? {
+                  ...row, inventoryItemId: selected?.id ?? "", sourceProductId: product?.id ?? "", ...(selected ? { name: selected.name, unitCost: (selected.unitCostPesewas / 100).toFixed(2) } : product ? { name: product.name, unitCost: product.costPrice.toFixed(2) } : {}),
+                } : row));
+              }}>
+                <option value="">Unlinked cost item</option>
+                <optgroup label="Component inventory">{inventoryItems.map((entry) => <option key={entry.id} value={`item:${entry.id}`}>{entry.name}</option>)}</optgroup>
+                <optgroup label="Existing products">{stockProducts.map((entry) => <option key={entry.id} value={`product:${entry.id}`}>{entry.name}</option>)}</optgroup>
+              </select>
+            </label>
+            <label className="space-y-1 text-sm">Item {index + 1}<input required maxLength={120} value={item.name}
+              onChange={(event) => changeItem(item.key, "name", event.target.value)} className="w-full rounded border p-2" placeholder="e.g. Electric kettle" /></label>
+            <label className="space-y-1 text-sm">Quantity<input required type="number" min="1" max="10000" step="1" value={item.quantity}
+              onChange={(event) => changeItem(item.key, "quantity", event.target.value)} className="w-full rounded border p-2" /></label>
+            <label className="space-y-1 text-sm">Unit cost (GHS)<input required type="number" min="0" max="9999999.99" step="0.01" value={item.unitCost}
+              onChange={(event) => changeItem(item.key, "unitCost", event.target.value)} className="w-full rounded border p-2" /></label>
+            <button type="button" className="self-end rounded px-2 py-2 text-sm text-red-700"
+              onClick={() => setItems((current) => current.filter((row) => row.key !== item.key))}>Remove</button>
+          </div>
+        ))}
+        {items.length > 0 ? <p className="text-sm font-semibold">Total item cost: {money(itemTotal / 100)}</p> :
+          <p className="text-sm text-gray-600">For a single product, you can enter the cost price below.</p>}
+        <FieldError message={state.errors?.components} />
+      </section>
+
       <div className="grid gap-4 md:grid-cols-2">
         <label className="block space-y-1">
           <span className="text-sm font-medium text-gray-700">Cost Price</span>
@@ -214,7 +274,9 @@ export function ProductForm({
             type="number"
             min="0"
             step="0.01"
-            defaultValue={product?.costPrice ?? ""}
+            value={items.length ? (itemTotal / 100).toFixed(2) : manualCost}
+            onChange={(event) => setManualCost(event.target.value)}
+            readOnly={items.length > 0}
             className="w-full rounded border p-3"
             required
           />

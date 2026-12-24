@@ -342,6 +342,12 @@ def build():
 
     doc.add_paragraph("Core Business Flow", style="Heading 2")
     doc.add_paragraph(
+        "Products can contain multiple items. Add quantities and unit costs in the product editor to calculate the cost price. "
+        "Create and receive individual items in Inventory > Component inventory, or link existing stocked products in the editor. "
+        "Open the finished product in Inventory to record assembly. Assembly deducts component stock and increases finished stock. "
+        "Transport and layaway pricing remain separate."
+    )
+    doc.add_paragraph(
         "Products define the commercial terms. Staff are assigned customers. Customers "
         "receive one or more product accounts. Payments reduce account balances and create "
         "receipts. A payment that settles the remaining amount sets the balance to zero and "

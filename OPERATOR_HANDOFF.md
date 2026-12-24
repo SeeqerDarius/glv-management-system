@@ -1,5 +1,13 @@
 # GLV Management System Operator Handoff
 
+## Product components and inventory assembly
+
+- In Inventory > Component inventory, add individual items with their unit cost and opening stock. Receive stock or record a counted quantity with a reason. The recent movement list records these changes.
+- In Products > Create/Edit, add each item and its quantity per finished product. Link it to component inventory or an existing stocked product to enable assembly. The sum of quantity times unit cost sets the product cost price. Transport remains separate and layaway pricing still uses daily amount times duration. Products without items can retain a manually entered cost.
+- In Inventory, open a finished product to see its components and how many additional units can be assembled. Record assembly to deduct components and add finished stock in one transaction. Unlinked items prevent assembly. Existing finished stock and customer account prices stay unchanged.
+- Component costs are saved on the product as entered. Updating a product does not consume stock. Assembly uses the physical stock of linked products, without expanding their own components. Check customer commitments before using finished products as components. Receiving finished stock directly remains available for products bought already assembled.
+- Apply migration `20261224120000_add_product_components` with `npm run db:deploy` before releasing the application. It adds tables and indexes and removes no existing data.
+
 ## Manual SMS broadcast confirmation
 
 - Review broadcast locks the message while keeping it in the submitted form.

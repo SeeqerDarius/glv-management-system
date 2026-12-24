@@ -23,6 +23,7 @@ export default async function ProductDetailsPage({
   const product = await prisma.product.findUnique({
     where: { id },
     include: {
+      components: { orderBy: { position: "asc" } },
       _count: {
         select: {
           accounts: true,
@@ -132,6 +133,19 @@ export default async function ProductDetailsPage({
           </ConfirmDeleteForm>
         </div>
       </div>
+
+      {product.components.length > 0 ? (
+        <section className="space-y-3 rounded-lg border bg-white p-4">
+          <h2 className="font-semibold text-gray-950">Product items and costs</h2>
+          {product.components.map((item) => (
+            <div key={item.id} className="flex flex-wrap justify-between gap-2 border-b pb-2 text-sm">
+              <span>{item.name} · {item.quantity} × {formatMoney(item.unitCostPesewas / 100)}</span>
+              <span className="font-medium">{formatMoney(item.quantity * item.unitCostPesewas / 100)}</span>
+            </div>
+          ))}
+          <p className="font-semibold">Total item cost: {formatMoney(product.costPrice)}</p>
+        </section>
+      ) : null}
 
       {/* Product Details Stats */}
       <div>

@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/roles";
 import { verifyAdminDeleteConfirmation } from "@/lib/admin-delete";
+import { validateProductComponents, type ProductComponentInput } from "@/lib/product-components";
 
 export type ProductFormState = {
   errors?: {
@@ -15,6 +16,7 @@ export type ProductFormState = {
     code?: string;
     category?: string;
     costPrice?: string;
+    components?: string;
     dailyAmount?: string;
     duration?: string;
     transportCost?: string;
@@ -34,6 +36,21 @@ type ProductInput = {
   duration: number;
   transportCost: number;
 };
+
+function componentRows(items: ProductComponentInput[]) {
+  return items.map((item, position) => ({ ...item, position }));
+}
+
+async function validInventoryLinks(items?: ProductComponentInput[], productId?: string) {
+  const ids = (items ?? []).flatMap((item) => item.inventoryItemId ? [item.inventoryItemId] : []);
+  const productIds = (items ?? []).flatMap((item) => item.sourceProductId ? [item.sourceProductId] : []);
+  if (productId && productIds.includes(productId)) return false;
+  const [itemCount, productCount] = await Promise.all([
+    ids.length ? prisma.inventoryItem.count({ where: { id: { in: ids } } }) : 0,
+    productIds.length ? prisma.product.count({ where: { id: { in: productIds } } }) : 0,
+  ]);
+  return itemCount === ids.length && productCount === productIds.length;
+}
 
 const maxProductImageSize = 5 * 1024 * 1024;
 const allowedProductImageTypes = new Set([
@@ -159,16 +176,33 @@ async function resolveProductImageUrl({
 
 function validateProduct(formData: FormData): {
   data?: ProductInput;
+  components?: ProductComponentInput[];
   errors?: ProductFormState["errors"];
 } {
   const name = cleanInput(formData.get("name"));
   const category = cleanInput(formData.get("category"));
   const description = cleanInput(formData.get("description"));
-  const costPrice = parseNumber(formData, "costPrice");
+  let costPrice = parseNumber(formData, "costPrice");
+  let components: ProductComponentInput[] | undefined;
+  let componentError: string | undefined;
+  const rawComponents = formData.get("components");
+  if (typeof rawComponents === "string") {
+    try {
+      const result = validateProductComponents(JSON.parse(rawComponents));
+      if ("error" in result) componentError = result.error;
+      else {
+        components = result.items;
+        if (components.length) costPrice = result.totalPesewas / 100;
+      }
+    } catch {
+      componentError = "Invalid product item list.";
+    }
+  }
   const dailyAmount = parseNumber(formData, "dailyAmount");
   const duration = Number(cleanInput(formData.get("duration")));
   const transportCost = parseNumber(formData, "transportCost");
   const errors: ProductFormState["errors"] = {};
+  if (componentError) errors.components = componentError;
 
   if (!name) errors.name = "Product name is required.";
   if (!category) errors.category = "Category is required.";
@@ -204,6 +238,7 @@ function validateProduct(formData: FormData): {
   }
 
   return {
+    components,
     data: {
       name,
       category,
@@ -307,6 +342,7 @@ export async function createProduct(
     return { errors: validated.errors };
   }
   const productData = validated.data;
+  if (!await validInventoryLinks(validated.components)) return { errors: { components: "A stock source was not found. Reload the editor." } };
   const code = cleanInput(formData.get("code")).toUpperCase();
   if (code && !/^[A-Z0-9][A-Z0-9-]{1,17}$/.test(code)) {
     return { errors: { code: "Use 2 to 18 letters, numbers or hyphens." } };
@@ -344,6 +380,7 @@ export async function createProduct(
         ...(code ? { code } : {}),
         imageUrl: imageResult.imageUrl,
         active,
+        ...(validated.components?.length ? { components: { create: componentRows(validated.components) } } : {}),
       },
     });
 
@@ -353,7 +390,7 @@ export async function createProduct(
         action: "CREATE_PRODUCT",
         entity: "Product",
         entityId: createdProduct.id,
-        newValue: JSON.stringify(createdProduct),
+        newValue: JSON.stringify({ ...createdProduct, components: validated.components ?? [] }),
       },
     });
 
@@ -391,6 +428,7 @@ export async function updateProduct(
     return { errors: validated.errors };
   }
   const productData = validated.data;
+  if (!await validInventoryLinks(validated.components, id)) return { errors: { components: "Choose valid stock sources other than this product." } };
 
   const duplicate = await findDuplicateName(productData.name, id);
 
@@ -404,6 +442,7 @@ export async function updateProduct(
 
   const existingProduct = await prisma.product.findUnique({
     where: { id },
+    include: { components: { orderBy: { position: "asc" } } },
   });
 
   if (!existingProduct) {
@@ -412,6 +451,10 @@ export async function updateProduct(
         form: "Product record was not found.",
       },
     };
+  }
+
+  if (!validated.components && existingProduct.components.length) {
+    return { errors: { form: "Reload the product editor before changing an itemized product." } };
   }
 
   const imageResult = await resolveProductImageUrl({
@@ -441,6 +484,9 @@ export async function updateProduct(
           ...productData,
           imageUrl: imageResult.imageUrl,
           active: nextActive,
+          ...(validated.components ? {
+            components: { deleteMany: {}, create: componentRows(validated.components) },
+          } : {}),
         },
       });
     }
@@ -451,7 +497,7 @@ export async function updateProduct(
     action: "UPDATE_PRODUCT",
     productId: updatedProduct.id,
     oldValue: existingProduct,
-    newValue: updatedProduct,
+    newValue: { ...updatedProduct, ...(validated.components ? { components: validated.components } : {}) },
   });
 
   await logProductAudit({

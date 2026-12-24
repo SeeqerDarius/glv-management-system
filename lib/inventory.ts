@@ -10,6 +10,8 @@ export const INVENTORY_REASONS = {
   RECEIVED: "RECEIVED",
   DELIVERED: "DELIVERED",
   RETURNED: "RETURNED",
+  ASSEMBLED: "ASSEMBLED",
+  COMPONENT_USED: "COMPONENT_USED",
   CORRECTION: "CORRECTION",
 } as const;
 
@@ -21,6 +23,8 @@ export const INVENTORY_REASON_LABELS: Record<string, string> = {
   RECEIVED: "Stock received",
   DELIVERED: "Delivered to customer",
   RETURNED: "Delivery reversed",
+  ASSEMBLED: "Assembled into finished stock",
+  COMPONENT_USED: "Used as assembly component",
   CORRECTION: "Count corrected",
 };
 
@@ -65,6 +69,8 @@ export async function recordInventoryMovement(
     clampAtZero = true,
   }: RecordMovementInput
 ) {
+  // Serialize finished-stock movements with assembly and other stock writers.
+  await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
   const product = await tx.product.findUnique({
     where: { id: productId },
     select: { id: true, stockOnHand: true },
